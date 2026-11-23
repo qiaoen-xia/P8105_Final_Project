@@ -3,3 +3,52 @@ title: "Report"
 output: github_document
 ---
 
+```{r}
+library(tidyverse)
+library(janitor)
+```
+
+# Load the data
+```{r}
+coffee_survey <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-05-14/coffee_survey.csv')
+```
+
+# Data Cleaning
+## Checking missing values
+```{r}
+coffee_survey %>%
+  summarise(
+    across(everything(), ~ sum(is.na(.)))
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "variable",
+    values_to = "missing_n"
+  ) %>%
+  mutate(
+    missing_pct = round(missing_n / nrow(coffee_survey) * 100, 2)
+  ) %>%
+  arrange(desc(missing_pct))
+```
+
+## Convert variable types
+```{r}
+# Convert "expertise" from double to ordered factor
+coffee_survey <- coffee_survey %>%
+  mutate(
+    expertise = factor(
+      expertise,
+      levels = 1:10,
+      ordered = TRUE
+    )
+  )
+
+# Convert "age" "gender" "education_level" " roast_level" to from character to factor
+coffee_survey <- coffee_survey %>%
+  mutate(
+    age = factor(age),
+    gender = factor(gender),
+    education_level = factor(education_level),
+    roast_level = factor(roast_level)
+  )
+```

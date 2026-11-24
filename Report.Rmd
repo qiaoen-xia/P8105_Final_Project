@@ -53,6 +53,12 @@ coffee_survey <- coffee_raw %>%
 # coffee_survey %>% count(expertise_level, .drop = FALSE)
 ```
 
+## Drop all NA in expertise level
+```{r}
+coffee_survey <- coffee_survey %>%
+  drop_na(expertise_level)
+```
+
 ```{r}
 # Convert "age" "gender" "education_level" " roast_level" to from character to factor
 coffee_survey <- coffee_survey %>%

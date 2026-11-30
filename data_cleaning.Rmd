@@ -70,3 +70,9 @@ coffee_survey <- coffee_survey %>%
     roast_level = factor(roast_level)
   )
 ```
+
+```{r}
+write_csv(coffee_survey, "coffee_survey_cleaned.csv")
+coffee_cleaned <- read_csv("coffee_survey_cleaned.csv")
+```
+

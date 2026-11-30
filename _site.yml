@@ -19,7 +19,7 @@ navbar:
     - text: "Does Expertise Matter?"
       href: expertise.html
     - text: "Full Report"
-      href: report.html
+      href: full_report.html
   right:
     - text: "GitHub"
       href: https://github.com/qiaoen-xia/P8105_Final_Project

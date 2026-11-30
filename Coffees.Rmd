@@ -1,0 +1,100 @@
+---
+title: "Meet the Coffees"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  fig.align = "center"
+)
+```
+
+## The tasting
+
+In October 2023, James Hoffmann and Cometeer held the Great American
+Coffee Taste Test. Participants evaluated four coffee samples and
+answered questions about their coffee habits and preferences.
+
+We use the survey data released through
+[TidyTuesday on May 14, 2024](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).
+
+## Four cups, different choices
+
+| Coffee | Roast level | Processing information |
+|:-------|:------------|:-----------------------|
+| A | Light | Washed |
+| B | Medium | Not specified on the sample-description page |
+| C | Dark | Not specified on the sample-description page |
+| D | Light | Natural |
+
+The roast and processing descriptions are provided by
+[Maven Analytics](https://mavenanalytics.io/data-playground/great-american-coffee-taste-test).
+
+The survey includes three preference questions:
+
+- `prefer_abc`: favorite among coffees A, B, and C.
+- `prefer_ad`: preference between coffees A and D.
+- `prefer_overall`: favorite among all four coffees.
+
+Our primary analysis uses A–C, with one sample representing each roast
+level. A supplementary analysis examines what changes when D is included.
+
+## Who took part?
+
+The survey reflects a self-selected group of tasting participants.
+
+<!-- Add verified record counts and describe the analysis samples. -->
+
+### How do respondents brew coffee?
+
+<div class="placeholder">
+Brewing-method bar chart.
+</div>
+
+<!--
+Use brew.
+Multiple answers may be selected, so respondent percentages
+may sum to more than 100%.
+-->
+
+### What roast do they say they prefer?
+
+<div class="placeholder">
+Stated roast preference bar chart.
+</div>
+
+<!--
+Use roast_level.
+Show all observed categories in this descriptive figure.
+Add a short interpretation after the plot.
+-->
+
+## How did the four coffees score?
+
+Participants rated their personal preference for each coffee.
+
+<div class="placeholder">
+Preference-rating distributions for coffees A–D.
+</div>
+
+<!--
+Use:
+coffee_a_personal_preference
+coffee_b_personal_preference
+coffee_c_personal_preference
+coffee_d_personal_preference
+
+Reshape these columns from wide to long format for plotting.
+-->
+
+These ratings provide context for the next question:
+does respondents' favorite sample match the roast they say they prefer?
+
+<div class="page-navigation">
+<a href="index.html">← Home</a>
+<a href="preferences.html">Preferences & Choices →</a>
+</div>

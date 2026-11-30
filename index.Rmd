@@ -1,0 +1,99 @@
+---
+title: "Do We Know What Coffee We Like?"
+output:
+  html_document:
+    toc: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  fig.align = "center"
+)
+```
+
+<div class="hero">
+<p class="hero-question">
+“I always go for a dark roast.”
+</p>
+
+<p>
+But would you still choose it in a blind tasting?
+</p>
+</div>
+
+## From the menu to the tasting table
+
+When someone asks what coffee we like, many of us already have an answer.
+But how closely does that answer reflect what we enjoy when the labels
+are removed?
+
+Using the Great American Coffee Taste Test survey, we explore two questions:
+
+- Do respondents' stated roast preferences match their blind-tasting choices?
+- Is agreement more likely among respondents who rate their coffee expertise higher?
+
+[Meet the four coffees →](coffees.html)
+
+## What did we find?
+
+<div class="placeholder">
+Add one main result figure here.
+</div>
+
+<!-- Replace this note with a short summary of verified findings. -->
+
+Results will be added after completing the analysis.
+
+## Explore the story
+
+### Preferences & Choices
+
+Do people choose the roast they say they prefer?
+Explore agreement across light, medium, and dark roast preferences,
+and see what changes when Coffee D is included.
+
+[Explore preferences and choices →](preferences.html)
+
+### Does Expertise Matter?
+
+Do respondents who consider themselves more knowledgeable about coffee
+show greater agreement between their stated preferences and tasting choices?
+
+[Explore expertise and agreement →](expertise.html)
+
+## Watch our project overview
+
+<div class="placeholder">
+Add the final two-minute narrated screencast here.
+</div>
+
+<!--
+Replace the placeholder above with this embed after adding your video ID.
+
+<div class="video-container">
+<iframe
+  src="https://www.youtube.com/embed/YOUR_VIDEO_ID"
+  title="Coffee project overview"
+  allowfullscreen>
+</iframe>
+</div>
+-->
+
+## Behind the analysis
+
+Our [full report](report.html) documents the data-cleaning decisions,
+analytical approaches, challenges, findings, and limitations.
+
+## GitHub repository {#github-repository}
+
+Add your team's repository link here.
+
+## Our team
+
+- Qiaoen Xia — qx2277
+- Add other team members' names and UNIs.

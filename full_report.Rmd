@@ -1,0 +1,205 @@
+---
+title: "Full Report"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  fig.align = "center"
+)
+```
+
+**Team members:** Add all names and UNIs.
+
+## Motivation
+
+<!--
+Explain the everyday question:
+Do we know what coffee we like?
+
+Introduce agreement between stated roast preference
+and blind-tasting choice, followed by the expertise question.
+-->
+
+## Related work
+
+<!--
+Describe the original tasting and existing analyses.
+Explain how they informed your questions and visualizations.
+-->
+
+Relevant sources include:
+
+- [TidyTuesday coffee survey](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).
+- [Existing descriptive analysis](https://rmckeon.medium.com/great-american-coffee-taste-test-breakdown-7f3fdcc3c41d).
+
+## Initial questions and their evolution
+
+Our initial questions are:
+
+1. How closely do stated roast preferences align with blind-tasting choices?
+2. Does agreement increase with self-rated coffee expertise?
+
+<!--
+Document changes to the questions and why they were made.
+Explain the decision to use A–C for the primary analysis
+and A–D for a supplementary comparison.
+-->
+
+## Data
+
+### Data sources
+
+<!--
+Document the survey source, download date,
+sample-description source, and original data dimensions.
+-->
+
+### Key variables
+
+| Variable | Role |
+|:---------|:-----|
+| `submission_id` | Respondent identifier |
+| `roast_level` | Stated roast preference |
+| `prefer_abc` | Favorite among A–C |
+| `prefer_overall` | Favorite among A–D |
+| `prefer_ad` | Direct A–D preference |
+| `match` | Derived A–C binary agreement outcome |
+| `expertise` | Self-rated expertise |
+| `cups` | Daily coffee consumption |
+| `brew` | Brewing methods |
+| A–D personal preference ratings | Sample evaluations |
+
+### Data cleaning
+
+<!--
+Document:
+- Duplicate identifier checks.
+- Missingness in relevant variables.
+- Handling of roast categories.
+- Mapping A/B/C to roast categories.
+- Construction of match.
+- Coding of cups.
+- Parsing multiple-response brew answers.
+- Wide-to-long reshaping of ratings.
+-->
+
+### Analysis samples
+
+<!--
+Report the included and excluded respondents for:
+1. Descriptive EDA.
+2. Primary A–C analysis.
+3. Logistic regression.
+4. Paired A–C versus A–D comparison.
+
+Explain each denominator.
+-->
+
+## Exploratory analysis
+
+### Brewing habits and stated preferences
+
+<!-- Insert final plots and interpretations. -->
+
+### Ratings across coffees A–D
+
+<!-- Insert final plots and interpretations. -->
+
+### Agreement across roast preferences
+
+<!-- Insert the heatmap and match-rate summaries. -->
+
+### Expertise and observed agreement
+
+<!-- Insert expertise distributions and observed match rates. -->
+
+## Statistical analysis
+
+### Stated preference and blind-tasting choice
+
+<!--
+Describe the chi-square hypotheses, expected-count checks,
+test procedure, results, and interpretation.
+-->
+
+### Expertise and preference agreement
+
+<!--
+Describe:
+- Logistic regression outcome and predictors.
+- Reference categories.
+- Expertise functional form.
+- Model checks.
+- Odds ratios and confidence intervals.
+- Calculation of predicted probabilities.
+-->
+
+### Including Coffee D
+
+<!--
+Describe the supplementary agreement definition.
+Compare the same respondents under both definitions.
+Discuss the changed choice set.
+-->
+
+## Discussion
+
+### Main findings
+
+<!-- Answer the research questions using actual results. -->
+
+### Challenges and analytical decisions
+
+<!--
+Describe the difficulties actually encountered
+and the decisions made to address them.
+-->
+
+### Limitations
+
+<!--
+Consider:
+- Self-selection.
+- Self-rated expertise.
+- Missing responses.
+- Specific coffees representing roast categories.
+- Additional limitations identified during analysis.
+-->
+
+### Future directions
+
+<!-- Explain what additional data or design would help. -->
+
+## Reproducibility
+
+<!--
+Document data paths, scripts, software versions,
+and the order needed to reproduce the analysis.
+-->
+
+The website can be rebuilt from the project root using:
+
+```{r render-instructions, eval=FALSE}
+rmarkdown::render_site()
+```
+
+```{r session-information}
+sessionInfo()
+```
+
+## References
+
+- [TidyTuesday coffee survey and data dictionary](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).
+- [Coffee sample descriptions](https://mavenanalytics.io/data-playground/great-american-coffee-taste-test).
+- [Robert McKeon Aloe's analysis](https://rmckeon.medium.com/great-american-coffee-taste-test-breakdown-7f3fdcc3c41d).
+- [P8105 final project requirements](https://p8105.com/final_project.html).
+
+<div class="page-navigation">
+<a href="expertise.html">← Does Expertise Matter?</a>
+<a href="index.html">Home →</a>
+</div>

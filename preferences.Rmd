@@ -1,0 +1,128 @@
+---
+title: "Preferences & Choices"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 8,
+  fig.height = 5,
+  fig.align = "center"
+)
+```
+
+## Do we choose what we say we like?
+
+We compare respondents' stated roast preferences with their favorite
+among coffees A, B, and C.
+
+## What counts as a match?
+
+The primary analysis includes respondents who report a Light, Medium,
+or Dark roast preference and provide a valid A–C choice.
+
+| Stated preference | Matching blind-tasting choice |
+|:------------------|:------------------------------|
+| Light | Coffee A |
+| Medium | Coffee B |
+| Dark | Coffee C |
+
+We define `match = 1` when the two categories agree and `match = 0`
+when they differ. Missing required responses remain missing.
+
+Other stated roast categories fall outside this primary comparison.
+We document these exclusions in the full report.
+
+<!-- Add the final analysis sample size and exclusion counts. -->
+
+## Where do preferences agree?
+
+<div class="placeholder">
+3 × 3 heatmap of stated roast preference and A–C choice.
+</div>
+
+<!--
+Rows: stated Light, Medium, Dark preference.
+Columns: A, B, C.
+Show row percentages and counts.
+Highlight the diagonal.
+-->
+
+Each row shows how respondents with one stated roast preference
+choose among A, B, and C. The diagonal represents matching choices.
+
+<!-- Add a short interpretation of the actual heatmap. -->
+
+## How often do respondents match?
+
+<div class="placeholder">
+Overall match rate and match rates by stated roast preference.
+Include sample sizes and confidence intervals.
+</div>
+
+<!-- Add verified rates and explain differences between groups. -->
+
+## Are stated preferences and blind choices associated?
+
+We use a chi-square test to examine whether the distribution of A–C
+choices differs across stated roast preference groups.
+
+We inspect expected cell counts before deciding how to calculate
+the p-value.
+
+```{r chi-square-example, eval=FALSE}
+# Create analysis_data before enabling this chunk.
+# It should contain one row per eligible respondent.
+
+choice_table <- with(
+  analysis_data,
+  table(roast_level, prefer_abc)
+)
+
+chi_result <- chisq.test(choice_table)
+
+chi_result$expected
+chi_result
+```
+
+<!--
+Add:
+- test statistic
+- degrees of freedom
+- p-value
+- plain-language interpretation
+
+Interpret association alongside the observed match rates.
+-->
+
+## What changes when Coffee D is included?
+
+Coffee D provides another light-roast option.
+
+For a supplementary comparison, we map the overall favorite as follows:
+
+| Overall favorite | Roast category |
+|:-----------------|:---------------|
+| A or D | Light |
+| B | Medium |
+| C | Dark |
+
+We compare A–C and A–D agreement among the same respondents with
+valid answers to both preference questions.
+
+<div class="placeholder">
+A–C versus A–D match rates, overall and by stated roast preference.
+</div>
+
+<!-- Add the actual comparison and interpretation. -->
+
+The four-coffee choice includes two light-roast samples.
+We interpret changes in agreement in the context of this changed
+choice set.
+
+<div class="page-navigation">
+<a href="coffees.html">← Meet the Coffees</a>
+<a href="expertise.html">Does Expertise Matter? →</a>
+</div>

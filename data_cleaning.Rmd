@@ -71,6 +71,7 @@ coffee_survey <- coffee_survey %>%
   )
 ```
 
+# New Cleaned Dataset
 ```{r}
 write_csv(coffee_survey, "coffee_survey_cleaned.csv")
 coffee_cleaned <- read_csv("coffee_survey_cleaned.csv")

@@ -1,0 +1,72 @@
+---
+title: "Data Cleaning"
+date: "2026-11-30"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+library(janitor)
+```
+
+# Load the data
+```{r}
+coffee_raw <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-05-14/coffee_survey.csv')
+```
+
+# Data Cleaning
+## Checking missing values
+```{r}
+coffee_raw %>%
+  summarise(
+    across(everything(), ~ sum(is.na(.)))
+  ) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "variable",
+    values_to = "missing_n"
+  ) %>%
+  mutate(
+    missing_pct = round(missing_n / nrow(coffee_survey) * 100, 2)
+  ) %>%
+  arrange(desc(missing_pct))
+```
+
+## Convert variable types
+```{r}
+# Convert "expertise" from double to ordered factor
+coffee_survey <- coffee_raw %>%
+  mutate(
+    expertise_level = case_when(
+      expertise %in% 1:3 ~ "Low",
+      expertise %in% 4:5 ~ "Moderate",
+      expertise %in% 6:7 ~ "High",
+      expertise %in% 8:10 ~ "Very High",
+      TRUE ~ NA_character_
+    ),
+    expertise_level = factor(
+      expertise_level,
+      levels = c("Low", "Moderate", "High", "Very High"),
+      ordered = TRUE
+    )
+  )
+
+# coffee_survey %>% count(expertise_level, .drop = FALSE)
+```
+
+## Drop all NA in expertise level
+```{r}
+coffee_survey <- coffee_survey %>%
+  drop_na(expertise_level)
+```
+
+```{r}
+# Convert "age" "gender" "education_level" " roast_level" to from character to factor
+coffee_survey <- coffee_survey %>%
+  mutate(
+    age = factor(age),
+    gender = factor(gender),
+    education_level = factor(education_level),
+    roast_level = factor(roast_level)
+  )
+```

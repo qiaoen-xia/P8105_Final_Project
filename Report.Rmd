@@ -3,69 +3,25 @@ title: "Report"
 output: github_document
 ---
 
-```{r}
-library(tidyverse)
-library(janitor)
-```
+# Data
 
-# Load the data
-```{r}
-coffee_raw <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-05-14/coffee_survey.csv')
-```
+## Source
+We will use the [May 14, 2024 TidyTuesday Coffee Survey](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).
+The dataset includes respondents' coffee habits, stated preferences,
+self-rated expertise, and tasting ratings for samples A through D.
 
-# Data Cleaning
-## Checking missing values
-```{r}
-coffee_raw %>%
-  summarise(
-    across(everything(), ~ sum(is.na(.)))
-  ) %>%
-  pivot_longer(
-    cols = everything(),
-    names_to = "variable",
-    values_to = "missing_n"
-  ) %>%
-  mutate(
-    missing_pct = round(missing_n / nrow(coffee_survey) * 100, 2)
-  ) %>%
-  arrange(desc(missing_pct))
-```
+## Scraping method
+Use an existing dataset from GitHub.
 
-## Convert variable types
-```{r}
-# Convert "expertise" from double to ordered factor
-coffee_survey <- coffee_raw %>%
-  mutate(
-    expertise_level = case_when(
-      expertise %in% 1:3 ~ "Low",
-      expertise %in% 4:5 ~ "Moderate",
-      expertise %in% 6:7 ~ "High",
-      expertise %in% 8:10 ~ "Very High",
-      TRUE ~ NA_character_
-    ),
-    expertise_level = factor(
-      expertise_level,
-      levels = c("Low", "Moderate", "High", "Very High"),
-      ordered = TRUE
-    )
-  )
+## Data Cleaning Steps
+1. Checked missing values: We calculated the number and percentage of missing values for each variable to assess data completeness.
 
-# coffee_survey %>% count(expertise_level, .drop = FALSE)
-```
+2. Created an expertise-level variable: We converted the numerical expertise variable into four ordered categories:
+- Low (1–3)
+- Moderate (4–5)
+- High (6–7)
+- Very High (8–10)
 
-## Drop all NA in expertise level
-```{r}
-coffee_survey <- coffee_survey %>%
-  drop_na(expertise_level)
-```
+3. Removed observations with missing expertise levels: We excluded observations with missing values in expertise_level to ensure that this variable could be used in subsequent analyses.
 
-```{r}
-# Convert "age" "gender" "education_level" " roast_level" to from character to factor
-coffee_survey <- coffee_survey %>%
-  mutate(
-    age = factor(age),
-    gender = factor(gender),
-    education_level = factor(education_level),
-    roast_level = factor(roast_level)
-  )
-```
+4. Converted categorical variables to factors: We converted age, gender, education_level, and roast_level from character variables to factors so they could be properly treated as categorical variables in the analysis.

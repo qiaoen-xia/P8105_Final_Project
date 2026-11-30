@@ -1,0 +1,29 @@
+name: "coffee-project"
+output_dir: "docs"
+
+navbar:
+  title: "Know Your Coffee?"
+  left:
+    - text: "Home"
+      href: index.html
+    - text: "Meet the Coffees"
+      href: coffees.html
+    - text: "Preferences & Choices"
+      href: preferences.html
+    - text: "Does Expertise Matter?"
+      href: expertise.html
+    - text: "Full Report"
+      href: report.html
+  right:
+    - text: "GitHub"
+      href: https://github.com/qiaoen-xia/P8105_Final_Project
+
+output:
+  html_document:
+    theme: flatly
+    css: styles.css
+    toc: true
+    toc_float: true
+    toc_depth: 2
+    number_sections: false
+    code_folding: hide

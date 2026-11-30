@@ -1,6 +1,12 @@
 name: "coffee-project"
 output_dir: "docs"
 
+exclude:
+  - "P8105_Proposal.Rmd"
+  - "Report.Rmd"
+  - "data_cleaning.Rmd"
+  - "coffee_data_explore.Rmd"
+
 navbar:
   title: "Know Your Coffee?"
   left:

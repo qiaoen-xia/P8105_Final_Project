@@ -1,0 +1,125 @@
+body {
+  background-color: #fffdf9;
+  color: #352c25;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.75;
+}
+
+.main-container {
+  max-width: 1100px;
+  padding-bottom: 60px;
+}
+
+h1, h2, h3 {
+  color: #59402f;
+  font-family: Georgia, serif;
+  line-height: 1.3;
+}
+
+h1 {
+  margin-bottom: 25px;
+}
+
+h2 {
+  margin-top: 45px;
+}
+
+a {
+  color: #785638;
+}
+
+a:hover,
+a:focus {
+  color: #493020;
+}
+
+.navbar-default {
+  background-color: #493629;
+  border-color: #493629;
+}
+
+.navbar-default .navbar-brand,
+.navbar-default .navbar-nav > li > a {
+  color: #fff8ed;
+}
+
+.navbar-default .navbar-brand:hover,
+.navbar-default .navbar-brand:focus,
+.navbar-default .navbar-nav > li > a:hover,
+.navbar-default .navbar-nav > li > a:focus,
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .active > a:hover,
+.navbar-default .navbar-nav > .active > a:focus {
+  background-color: #69513d;
+  color: #ffffff;
+}
+
+.navbar-default .navbar-toggle .icon-bar {
+  background-color: #fff8ed;
+}
+
+.tocify .list-group-item.active {
+  background-color: #69513d;
+  border-color: #69513d;
+}
+
+.hero {
+  padding: 25px 0;
+  margin-bottom: 30px;
+  border-bottom: 1px solid #ded3c5;
+}
+
+.hero-question {
+  font-size: 25px;
+  font-family: Georgia, serif;
+}
+
+.placeholder {
+  background-color: #f6f0e7;
+  border: 1px dashed #aa947c;
+  padding: 25px;
+  margin: 25px 0;
+  color: #63513f;
+}
+
+.page-navigation {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 45px;
+  padding-top: 20px;
+  border-top: 1px solid #ded3c5;
+}
+
+.video-container {
+  position: relative;
+  padding-bottom: 56.25%;
+  height: 0;
+  margin: 25px 0;
+}
+
+.video-container iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 767px) {
+  body {
+    font-size: 16px;
+  }
+
+  .hero-question {
+    font-size: 21px;
+  }
+}

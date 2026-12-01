@@ -3,14 +3,17 @@ title: "Report"
 output: github_document
 ---
 
-```{r}
+```{r setup, message = FALSE, warning = FALSE}
 library(tidyverse)
-library(janitor)
 ```
 
 # Load the data
 ```{r}
-coffee_raw <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-05-14/coffee_survey.csv')
+url <- paste0(
+  "https://raw.githubusercontent.com/rfordatascience/tidytuesday/",
+  "main/data/2024/2024-05-14/coffee_survey.csv"
+)
+coffee_raw <- read_csv(url, show_col_types = FALSE)
 ```
 
 # Data Cleaning
@@ -26,46 +29,440 @@ coffee_raw %>%
     values_to = "missing_n"
   ) %>%
   mutate(
-    missing_pct = round(missing_n / nrow(coffee_survey) * 100, 2)
+    missing_pct = round(missing_n / nrow(coffee_raw) * 100, 2)
   ) %>%
   arrange(desc(missing_pct))
 ```
 
-## Convert variable types
+
+## Sample selection
+
+
+Our research questions rely on the following key variables:
+
+| Variable | Survey question | Role in analysis |
+|---|---|---|
+| `roast_level` | What roast level of coffee do you prefer? (asked before tasting) | Stated preference |
+| `prefer_abc` | Between Coffee A, Coffee B, and Coffee C, which did you prefer? (asked after blind tasting) | Actual blind-tasting choice |
+| `expertise` | How would you rate your own coffee expertise? (1–10) | Main predictor for RQ2 |
+| `additions` | Do you usually add anything to your coffee? | Used to create `is_black_coffee` |
+| `coffee_a/b/c_bitterness`, `coffee_a/b/c_acidity` | Bitterness and acidity ratings for each coffee | Sensory comparison (Plot 3) |
+
+Coffees A, B, and C were a light, medium, and dark roast, respectively. 
+To compare stated and actual preferences, we restricted the sample to 
+respondents who:
+
+1. **Stated a Light, Medium, or Dark roast preference.** Other categories 
+(Blonde, Nordic, French, Italian) have no direct counterpart among Coffees A–C, 
+and missing responses cannot be classified.
+2. **Chose a coffee among A, B, and C.** Without a blind-tasting choice, 
+consistency cannot be determined.
+3. **Reported an expertise score**, which is required for RQ2.
+
+The table below shows how many respondents remained after each step.
+
 ```{r}
-# Convert "expertise" from double to ordered factor
+step1 <- coffee_raw
+step2 <- step1 %>% filter(roast_level %in% c("Light", "Medium", "Dark"))
+step3 <- step2 %>% 
+  filter(prefer_abc %in% c("Coffee A", "Coffee B", "Coffee C"))
+step4 <- step3 %>% filter(!is.na(expertise))
+
+tibble(
+  step = c("Raw data",
+           "Stated roast is Light / Medium / Dark",
+           "Has blind-tasting choice (A/B/C)",
+           "Has expertise score"),
+  n = c(nrow(step1), nrow(step2), nrow(step3), nrow(step4))
+) %>%
+  mutate(pct_of_raw = round(n / nrow(coffee_raw) * 100, 1))
+```
+Of the 4,042 respondents, 3,575 (88.4%) met all three criteria and form our 
+analytic sample.
+
+
+## Create analytic sample and key variables
+```{r}
+# -------------------------------------------------------------------
+# Create the analytic sample and key analysis variables
+# -------------------------------------------------------------------
+# Start from the raw data and save the cleaned version as a new object,
+# so that coffee_raw always remains unchanged.
 coffee_survey <- coffee_raw %>%
+
+  # ---- Step 1: Restrict to the analytic sample ----
+  filter(
+    roast_level %in% c("Light", "Medium", "Dark"),
+    prefer_abc %in% c("Coffee A", "Coffee B", "Coffee C"),
+    !is.na(expertise)
+  ) %>%
   mutate(
-    expertise_level = case_when(
-      expertise %in% 1:3 ~ "Low",
-      expertise %in% 4:5 ~ "Moderate",
-      expertise %in% 6:7 ~ "High",
-      expertise %in% 8:10 ~ "Very High",
-      TRUE ~ NA_character_
+    # ---- Step 2: Convert categorical variables to factors ----
+    roast_level = factor(roast_level, 
+                         levels = c("Light", "Medium", "Dark")),
+    prefer_abc  = factor(prefer_abc,
+                         levels = c("Coffee A", "Coffee B", "Coffee C")),
+    age             = factor(age),
+    gender          = factor(gender),
+    education_level = factor(education_level),
+
+    # ---- Step 3: Create the outcome variable ----
+    # is_consistent = 1 if the blind-tasting choice matches the stated 
+    # roast preference, based on the official GACTT roast mapping:
+    #   Coffee A = light roast, Coffee B = medium roast, Coffee C = dark roast.
+    # All other combinations are coded 0 (mismatch).
+    # Coded as 0/1 so that mean(is_consistent) gives the consistency 
+    # rate and the variable can be used directly in logistic regression.
+    is_consistent = case_when(
+      roast_level == "Light"  & prefer_abc == "Coffee A" ~ 1,
+      roast_level == "Medium" & prefer_abc == "Coffee B" ~ 1,
+      roast_level == "Dark"   & prefer_abc == "Coffee C" ~ 1,
+      TRUE ~ 0
     ),
-    expertise_level = factor(
-      expertise_level,
-      levels = c("Low", "Moderate", "High", "Very High"),
-      ordered = TRUE
+
+    # ---- Step 4: Create the black-coffee indicator ----
+    # additions is a multi-select question stored as comma-separated text.
+    # is_black_coffee = 1 only if the respondent selected "No - just black" 
+    # and nothing else. 
+    # Respondents who added anything (including those who selected both 
+    # "just black" and another addition) are coded 0.
+    # Respondents who skipped the question remain NA.
+    is_black_coffee = case_when(
+      is.na(additions) ~ NA_real_,   # NA_real_ keeps the column numeric
+      additions == "No - just black" ~ 1,
+      TRUE ~ 0
     )
   )
 
-# coffee_survey %>% count(expertise_level, .drop = FALSE)
+# Confirm the sample size matches the last row of the Sample selection table.
+nrow(coffee_survey)
 ```
 
-## Drop all NA in expertise level
-```{r}
-coffee_survey <- coffee_survey %>%
-  drop_na(expertise_level)
-```
+
+
+## Expertise groups
+
+Self-reported expertise scores were concentrated between 5 and 7. 
+Because respondents with the same score must belong to the same group, 
+we grouped respondents into Low (1–4), Medium (5–6), and High (7–10) expertise, 
+the split that yielded the most comparable group sizes. 
+The original 1–10 scores were retained for modeling.
 
 ```{r}
-# Convert "age" "gender" "education_level" " roast_level" to from character to factor
 coffee_survey <- coffee_survey %>%
   mutate(
-    age = factor(age),
-    gender = factor(gender),
-    education_level = factor(education_level),
-    roast_level = factor(roast_level)
+    expertise_group = case_when(
+      expertise <= 4 ~ "Low",
+      expertise <= 6 ~ "Medium",
+      TRUE           ~ "High"
+    ),
+    expertise_group = factor(expertise_group, 
+                             levels = c("Low", "Medium", "High"))
+  )
+
+coffee_survey %>%
+  count(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+```
+
+## Check cleaned data
+```{r}
+# is_consistent should be 1 only for Light-A, Medium-B, and Dark-C
+coffee_survey %>% count(roast_level, prefer_abc, is_consistent)
+
+# Distribution of the black-coffee indicator (NA = did not answer)
+coffee_survey %>% count(is_black_coffee)
+```
+
+
+
+
+# Exploratory Data Analysis
+
+## Sample overview
+
+```{r}
+# Distribution of stated roast preference
+coffee_survey %>%
+  count(roast_level) %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+```
+
+```{r}
+# Distribution of blind-tasting choice among Coffees A-C
+coffee_survey %>%
+  count(prefer_abc) %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+```
+
+
+```{r}
+# Distribution of self-reported expertise, colored by expertise group
+coffee_survey %>%
+  ggplot(aes(x = expertise, fill = expertise_group)) +
+  geom_bar() +
+  scale_x_continuous(breaks = 1:10) +
+  labs(
+    title = "Distribution of self-reported coffee expertise",
+    x = "Expertise (1-10)", y = "Number of respondents", 
+    fill = "Expertise group"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Overall consistency rate
+coffee_survey %>%
+  summarise(n = n(), 
+            consistency_rate = round(mean(is_consistent) * 100, 1))
+```
+
+The analytic sample is dominated by respondents who prefer light roasts (47.6%), 
+while only 10.9% prefer dark roasts. 
+Overall, only 49.1% of respondents chose the coffee matching their stated roast preference in the blind tasting.
+
+
+
+## RQ1: Stated roast preference vs. blind-tasting choice
+
+```{r, fig.width = 7, fig.height = 5}
+coffee_survey %>%
+  ggplot(aes(x = roast_level, fill = prefer_abc)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Blind-tasting choice by stated roast preference",
+    subtitle = "Coffee A = light, Coffee B = medium, Coffee C = dark roast",
+    x = "Stated roast preference", y = "Proportion of respondents",
+    fill = "Blind-tasting choice"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Consistency rate within each stated roast group
+coffee_survey %>%
+  group_by(roast_level) %>%
+  summarise(
+    n = n(),
+    n_consistent = sum(is_consistent),
+    consistency_rate = round(mean(is_consistent) * 100, 1)
   )
 ```
+
+Consistency varied substantially across stated roast groups. Light-roast fans 
+were the most consistent: 63.7% chose Coffee A. In contrast, medium-roast fans 
+chose Coffees A, B, and C in nearly equal proportions, so their consistency 
+rate (34.9%) was barely above the 33% that would be expected if respondents 
+had chosen among the three coffees at random. Among dark-roast fans, 
+more respondents chose the medium roast (Coffee B, ~45%) than the dark roast 
+(Coffee C, 39.6%). 
+Note that Coffee A was the most popular choice overall (44.3%), 
+which partly explains the high consistency in the light-roast group.
+
+
+
+## RQ2: Consistency across expertise
+
+```{r}
+# Consistency rate by expertise group
+coffee_survey %>%
+  group_by(expertise_group) %>%
+  summarise(
+    n = n(),
+    consistency_rate = round(mean(is_consistent) * 100, 1)
+  )
+```
+
+```{r, fig.width = 7, fig.height = 5}
+# Observed consistency rate at each expertise score
+rate_by_expertise <- coffee_survey %>%
+  group_by(expertise) %>%
+  summarise(rate = mean(is_consistent), n = n())
+
+ggplot(coffee_survey, aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  geom_point(data = rate_by_expertise, aes(y = rate, size = n)) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Preference consistency by self-reported expertise",
+    subtitle = paste(
+      "Points: observed rate at each score (size = n)",
+      "Line: logistic fit with 95% confidence band",
+      sep = "\n"
+    ),
+    x = "Expertise (1-10)", y = "Consistency rate", size = "n"
+  ) +
+  theme_minimal()
+```
+
+
+```{r, fig.width = 9, fig.height = 4}
+# Same plot, separately by stated roast preference
+ggplot(coffee_survey, aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  facet_wrap(~ roast_level) +
+  scale_x_continuous(breaks = seq(1, 10, 3)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Consistency by expertise, within each stated roast group",
+    x = "Expertise (1-10)", y = "Consistency rate"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Do higher-expertise respondents more often state a light-roast preference?
+coffee_survey %>%
+  count(expertise_group, roast_level) %>%
+  group_by(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  ungroup() %>%
+  select(-n) %>%
+  pivot_wider(names_from = roast_level, values_from = pct)
+
+# Do higher-expertise respondents more often choose Coffee A in the blind tasting?
+coffee_survey %>%
+  count(expertise_group, prefer_abc) %>%
+  group_by(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  ungroup() %>%
+  select(-n) %>%
+  pivot_wider(names_from = prefer_abc, values_from = pct)
+```
+
+Overall, consistency increased with self-reported expertise: 41.4% in the 
+low-expertise group, 46.8% in the medium group, and 55.9% in the high group. 
+The logistic fit suggests an increase from roughly 36% at an expertise score 
+of 1 to about 61% at a score of 10. Observed rates at the extremes 
+(scores 1, 9, and 10) are based on few respondents and should be interpreted 
+with caution.
+
+However, this overall trend masks opposite patterns across stated roast groups. 
+Among light-roast fans, consistency rose steeply with expertise (from roughly 
+35% to 80%), whereas among medium- and dark-roast fans it declined as expertise increased.
+
+Two patterns explain this. First, higher-expertise respondents were much more 
+likely to state a light-roast preference (29.5% in the low group vs. 61.2% 
+in the high group). Second, they were also much more likely to choose Coffee A, 
+the light roast, in the blind tasting (29.8% vs. 55.1%), regardless of their 
+stated preference. Low-expertise respondents, by contrast, chose among the 
+three coffees almost evenly, close to what random choice would produce. 
+As a result, high-expertise light-roast fans were highly consistent, while high-expertise medium- and dark-roast fans often chose the light roast instead.
+
+Taken together, the positive association between expertise and consistency 
+appears to reflect experts' shared preference for light roasts rather than 
+a general improvement in knowing one's own taste. Because the effect of 
+expertise differs by stated roast preference, we include an expertise × roast 
+level interaction in the regression model.
+
+
+## Sensory ratings of the stated-preference coffee
+
+```{r}
+# For each respondent, take the bitterness and acidity ratings of 
+# the coffee matching their stated roast preference
+# (Light -> A, Medium -> B, Dark -> C)
+stated_ratings <- coffee_survey %>%
+  mutate(
+    bitterness = case_when(
+      roast_level == "Light"  ~ coffee_a_bitterness,
+      roast_level == "Medium" ~ coffee_b_bitterness,
+      roast_level == "Dark"   ~ coffee_c_bitterness
+    ),
+    acidity = case_when(
+      roast_level == "Light"  ~ coffee_a_acidity,
+      roast_level == "Medium" ~ coffee_b_acidity,
+      roast_level == "Dark"   ~ coffee_c_acidity
+    ),
+    match = factor(is_consistent, levels = c(0, 1), 
+                   labels = c("Mismatch", "Match"))
+  ) %>%
+  select(roast_level, match, bitterness, acidity) %>%
+  pivot_longer(c(bitterness, acidity), names_to = "attribute", 
+               values_to = "score") %>%
+  drop_na(score)
+```
+
+```{r, fig.width = 9, fig.height = 6}
+stated_ratings %>%
+  ggplot(aes(x = match, y = score, fill = match)) +
+  geom_boxplot() +
+  facet_grid(attribute ~ roast_level) +
+  labs(
+    title = "Ratings of the coffee matching each respondent's 
+    stated roast preference",
+    x = NULL, y = "Rating (1-5)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+**How to read this figure.** Each column corresponds to a stated roast preference, 
+and shows ratings of the coffee matching that preference: the Light column 
+shows ratings of Coffee A (light roast), the Medium column shows Coffee B 
+(medium roast), and the Dark column shows Coffee C (dark roast). 
+The top row shows acidity and the bottom row shows bitterness, both rated on 
+a 1–5 scale (higher = stronger). Within each panel, "Match" respondents chose 
+the coffee corresponding to their stated preference in the blind tasting, 
+and "Mismatch" respondents chose a different coffee. Because both groups 
+in a panel rated the same coffee, any difference reflects how differently 
+they perceived it.
+
+
+
+
+
+```{r}
+# Mean ratings, since boxplots of a 1-5 scale can look identical
+stated_ratings %>%
+  group_by(roast_level, attribute, match) %>%
+  summarise(mean_score = round(mean(score), 2), .groups = "drop") %>%
+  pivot_wider(names_from = match, values_from = mean_score) %>%
+  mutate(diff = Mismatch - Match)
+```
+
+
+Sensory ratings of the stated-preference coffee. To explore why some respondents 
+did not choose the coffee matching their stated preference, we compared how 
+matched and mismatched respondents rated that coffee (Light → Coffee A, 
+Medium → Coffee B, Dark → Coffee C). We compared ratings within each stated roast group, because pooling across groups would compare ratings of different coffees.
+
+Mismatched respondents generally perceived their "preferred" roast less favorably. Among light-roast fans, those who did not choose Coffee A rated it as more bitter (mean 2.23 vs. 1.93) and less acidic (3.60 vs. 3.77) than those who did. In other words, they experienced it as less bright and more bitter than a typical light roast. Among medium-roast fans, mismatched respondents rated Coffee B as slightly more bitter and more acidic. Among dark-roast fans, bitterness ratings of Coffee C were nearly identical (2.92 vs. 2.90), but mismatched respondents found it more acidic (2.56 vs. 2.25), which runs counter to the low-acidity profile typically associated with dark roasts.
+
+These differences are small on a 1–5 scale, and because ratings and choices were made during the same tasting, we cannot tell whether perceived bitterness or acidity led to the choice or vice versa. Still, the pattern suggests that mismatches partly reflect a gap between what respondents expect a given roast to taste like and how they actually experience it.
+
+
+
+## Black coffee habit and consistency
+
+```{r}
+# Consistency rate by black-coffee habit
+coffee_survey %>%
+  filter(!is.na(is_black_coffee)) %>%
+  group_by(is_black_coffee) %>%
+  summarise(n = n(), 
+            consistency_rate = round(mean(is_consistent) * 100, 1))
+
+# Share of black-coffee drinkers in each expertise group
+coffee_survey %>%
+  group_by(expertise_group) %>%
+  summarise(black_coffee_rate = 
+              round(mean(is_black_coffee, na.rm = TRUE) * 100, 1))
+```
+
+Respondents who usually drink their coffee black were more consistent than those who add milk, sugar, or other ingredients (53.4% vs. 43.7%). Black-coffee drinking also rose with expertise, from 37.9% in the low-expertise group to 65.6% in the high group. Because the blind-tasting coffees were served black, habitual black-coffee drinkers may find it easier to recognize their preferred roast. Since this habit is associated with both expertise and consistency, part of the expertise–consistency association seen above may reflect drinking habits. This supports including is_black_coffee as a covariate in the regression model.
+
+
+**Summary of EDA findings.** Only about half of respondents (49.1%) chose the coffee matching their stated roast preference in the blind tasting. Consistency was highest among light-roast fans (63.7%) and lowest among medium-roast fans (34.9%), who chose among Coffees A, B, and C almost evenly; dark-roast fans more often chose the medium roast than the dark roast.
+
+Consistency rose with self-reported expertise overall (41.4% to 55.9% from the low to the high group), but this trend was driven by light-roast fans; among medium- and dark-roast fans, consistency declined with expertise. This pattern reflects experts' strong preference for the light roast, both in what they stated and in what they chose blind. Mismatched respondents also tended to perceive their "preferred" roast less favorably, for example rating Coffee A as more bitter, although these differences were small. Finally, habitual black-coffee drinkers were more consistent and more common among high-expertise respondents.
+
+These patterns motivate the formal analyses in the next section: we test whether stated and blind preferences are associated, and fit a logistic regression including an expertise × roast level interaction and black-coffee habit to examine the role of expertise after accounting for these factors.

@@ -11,6 +11,7 @@ knitr::opts_chunk$set(
   fig.height = 5,
   fig.align = "center"
 )
+library(tidyverse)
 ```
 
 **Team members:** Add all names and UNIs.
@@ -54,50 +55,207 @@ and A–D for a supplementary comparison.
 ## Data
 ### Key variables
 
-| Variable | Role |
-|:---------|:-----|
-| `submission_id` | Respondent identifier |
-| `roast_level` | Stated roast preference |
-| `prefer_abc` | Favorite among A–C |
-| `prefer_overall` | Favorite among A–D |
-| `prefer_ad` | Direct A–D preference |
-| `match` | Derived A–C binary agreement outcome |
-| `expertise` | Self-rated expertise |
-| `cups` | Daily coffee consumption |
-| `brew` | Brewing methods |
-| `A–D personal preference ratings` | Sample evaluations |
+| Variable | Survey question | Role |
+|:---------|:----------------|:-----|
+| `submission_id` | | Respondent identifier |
+| `roast_level` | What roast level of coffee do you prefer? (asked before tasting) | Stated preference |
+| `prefer_abc` | Between Coffee A, Coffee B, and Coffee C, which did you prefer? (asked after blind tasting) | Favorite among A–C (actual blind-tasting choice) |
+| `prefer_overall` | | Favorite among A–D |
+| `prefer_ad` | | Direct A–D preference |
+| `is_consistent` | Derived | A–C binary agreement outcome (1 = blind choice matches stated roast) |
+| `expertise` | How would you rate your own coffee expertise? (1–10) | Self-rated expertise; main predictor for RQ2 |
+| `expertise_group` | Derived | Expertise in three groups for comparisons |
+| `additions` | Do you usually add anything to your coffee? | Used to create `is_black_coffee` |
+| `is_black_coffee` | Derived | 1 = drinks coffee black with no additions |
+| `cups` | | Daily coffee consumption |
+| `brew` | | Brewing methods |
+| `coffee_a/b/c_bitterness`, `coffee_a/b/c_acidity` | Bitterness and acidity ratings for each coffee (1–5) | Sensory comparison |
+| `A–D personal preference ratings` | | Sample evaluations |
 
 ### Data sources
 We will use the [May 14, 2024 TidyTuesday Coffee Survey](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).
 The dataset includes respondents' coffee habits, stated preferences,
 self-rated expertise, and tasting ratings for samples A through D.
 
+```{r load-data}
+url <- paste0(
+  "https://raw.githubusercontent.com/rfordatascience/tidytuesday/",
+  "main/data/2024/2024-05-14/coffee_survey.csv"
+)
+coffee_raw <- read_csv(url, show_col_types = FALSE)
+```
+
 ### Scraping method
 Use an existing dataset from GitHub.
 
 ### Data Cleaning Steps
-1. Checked missing values: We calculated the number and percentage of missing values for each variable to assess data completeness.
 
-2. Created an expertise-level variable: We converted the numerical expertise variable into four ordered categories:
-- Low (1–3)
-- Moderate (4–5)
-- High (6–7)
-- Very High (8–10)
+1. **Checked missing values.** We calculated the number and percentage of
+missing values for each variable. Open-text fields ending in `_other` or
+`_specify` were almost entirely missing because they were only shown to
+respondents who selected "Other"; follow-up questions such as `dairy` and
+`sweetener` were missing for respondents who skipped them by design. Missingness
+in our key variables is shown below.
 
-3. Removed observations with missing expertise levels: We excluded observations with missing values in expertise_level to ensure that this variable could be used in subsequent analyses.
+2. **Restricted the sample** to respondents who stated a Light, Medium, or Dark
+roast preference, chose a coffee among A, B, and C, and reported an expertise
+score (see *Analysis samples*).
 
-4. Converted categorical variables to factors: We converted age, gender, education_level, and roast_level from character variables to factors so they could be properly treated as categorical variables in the analysis.
+3. **Converted categorical variables to factors.** `roast_level` (Light →
+Medium → Dark) and `prefer_abc` (Coffee A → B → C) were given a meaningful
+order; `age`, `gender`, and `education_level` were also converted to factors.
+
+4. **Created the agreement outcome `is_consistent`.** Coffees A, B, and C were a
+light, medium, and dark roast, respectively. `is_consistent` equals 1 if the
+blind-tasting choice matches the stated roast preference (Light–A, Medium–B,
+Dark–C) and 0 otherwise.
+
+5. **Created `is_black_coffee`.** `additions` is a multi-select question stored
+as comma-separated text. `is_black_coffee` equals 1 only if the respondent
+selected "No - just black" and nothing else; respondents who reported any
+addition (including the few who selected both "just black" and another
+addition) were coded 0, and respondents who skipped the question were left
+missing.
+
+6. **Grouped expertise into three levels.** Self-reported expertise scores were
+concentrated between 5 and 7. Because respondents with the same score must
+belong to the same group, we grouped respondents into Low (1–4), Medium (5–6),
+and High (7–10) expertise, the split that yielded the most comparable group
+sizes. The original 1–10 scores were retained for modeling.
+
+```{r missing-key-vars}
+key_vars <- c("roast_level", "prefer_abc", "expertise", "additions",
+              "coffee_a_bitterness", "coffee_b_bitterness",
+              "coffee_c_bitterness", "coffee_a_acidity",
+              "coffee_b_acidity", "coffee_c_acidity")
+
+coffee_raw %>%
+  select(all_of(key_vars)) %>%
+  summarise(across(everything(), ~ sum(is.na(.)))) %>%
+  pivot_longer(everything(), names_to = "variable",
+               values_to = "missing_n") %>%
+  mutate(missing_pct = round(missing_n / nrow(coffee_raw) * 100, 1)) %>%
+  arrange(desc(missing_pct)) %>%
+  knitr::kable(col.names = c("Variable", "Missing (n)", "Missing (%)"),
+               caption = "Missing values in key variables (raw data)")
+```
+
+```{r clean-data}
+# Create the analytic sample and key analysis variables.
+# coffee_raw is left unchanged; the cleaned data is saved as coffee_survey.
+coffee_survey <- coffee_raw %>%
+
+  # Restrict to the analytic sample
+  filter(
+    roast_level %in% c("Light", "Medium", "Dark"),
+    prefer_abc %in% c("Coffee A", "Coffee B", "Coffee C"),
+    !is.na(expertise)
+  ) %>%
+  mutate(
+    # Convert categorical variables to factors with a meaningful order
+    roast_level = factor(roast_level,
+                         levels = c("Light", "Medium", "Dark")),
+    prefer_abc  = factor(prefer_abc,
+                         levels = c("Coffee A", "Coffee B", "Coffee C")),
+    age             = factor(age),
+    gender          = factor(gender),
+    education_level = factor(education_level),
+
+    # is_consistent = 1 if the blind-tasting choice matches the stated
+    # roast preference (official GACTT mapping:
+    # Coffee A = light, Coffee B = medium, Coffee C = dark roast).
+    # Coded 0/1 so that mean(is_consistent) gives the consistency rate.
+    is_consistent = case_when(
+      roast_level == "Light"  & prefer_abc == "Coffee A" ~ 1,
+      roast_level == "Medium" & prefer_abc == "Coffee B" ~ 1,
+      roast_level == "Dark"   & prefer_abc == "Coffee C" ~ 1,
+      TRUE ~ 0
+    ),
+
+    # is_black_coffee = 1 only if the respondent selected
+    # "No - just black" and nothing else; NA if the question was skipped.
+    is_black_coffee = case_when(
+      is.na(additions) ~ NA_real_,
+      additions == "No - just black" ~ 1,
+      TRUE ~ 0
+    ),
+
+    # Expertise groups: Low (1-4), Medium (5-6), High (7-10)
+    expertise_group = case_when(
+      expertise <= 4 ~ "Low",
+      expertise <= 6 ~ "Medium",
+      TRUE           ~ "High"
+    ),
+    expertise_group = factor(expertise_group,
+                             levels = c("Low", "Medium", "High"))
+  )
+
+dir.create("data", showWarnings = FALSE)
+saveRDS(coffee_survey, "data/coffee_analytic_sample.rds")
+```
+
+
 
 ### Analysis samples
 
-<!--
-Report the included and excluded respondents for:
-1. Descriptive EDA.
-2. Primary A–C analysis.
-3. Logistic regression.
-4. Paired A–C versus A–D comparison.
+To compare stated and actual preferences, we restricted the sample to
+respondents who:
 
-Explain each denominator.
+1. **Stated a Light, Medium, or Dark roast preference.** Other categories
+(Blonde, Nordic, French, Italian) have no direct counterpart among Coffees A–C,
+and missing responses cannot be classified.
+2. **Chose a coffee among A, B, and C.** Without a blind-tasting choice,
+consistency cannot be determined.
+3. **Reported an expertise score**, which is required for RQ2.
+
+The table below shows how many respondents remained after each step.
+
+```{r sample-selection}
+step1 <- coffee_raw
+step2 <- step1 %>%
+  filter(roast_level %in% c("Light", "Medium", "Dark"))
+step3 <- step2 %>%
+  filter(prefer_abc %in% c("Coffee A", "Coffee B", "Coffee C"))
+step4 <- step3 %>% filter(!is.na(expertise))
+
+tibble(
+  step = c("Raw data",
+           "Stated roast is Light / Medium / Dark",
+           "Has blind-tasting choice (A/B/C)",
+           "Has expertise score"),
+  n = c(nrow(step1), nrow(step2), nrow(step3), nrow(step4))
+) %>%
+  mutate(pct_of_raw = round(n / nrow(coffee_raw) * 100, 1)) %>%
+  knitr::kable(col.names = c("Step", "n", "% of raw data"),
+               caption = "Sample selection")
+```
+
+Of the 4,042 respondents, 3,575 (88.4%) met all three criteria and form our
+analytic sample, which is used for the descriptive EDA and the primary A–C
+analysis.
+
+```{r expertise-groups}
+coffee_survey %>%
+  count(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  knitr::kable(col.names = c("Expertise group", "n", "%"),
+               caption = "Expertise groups in the analytic sample")
+```
+
+```{r black-coffee-missing}
+coffee_survey %>%
+  count(is_black_coffee) %>%
+  knitr::kable(col.names = c("is_black_coffee", "n"),
+               caption = "Black-coffee indicator (NA = did not answer)")
+```
+
+The logistic regression additionally requires a non-missing `is_black_coffee`,
+so it is based on 3,568 respondents (7 did not answer the `additions`
+question).
+
+<!--
+Add the analysis sample for the paired A–C versus A–D comparison
+and explain its denominator.
 -->
 
 ## Exploratory analysis
@@ -112,11 +270,369 @@ Explain each denominator.
 
 ### Agreement across roast preferences
 
-<!-- Insert the heatmap and match-rate summaries. -->
+```{r roast-distribution}
+coffee_survey %>%
+  count(roast_level) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  knitr::kable(col.names = c("Stated roast preference", "n", "%"),
+               caption = "Stated roast preference")
+```
+
+```{r choice-distribution}
+coffee_survey %>%
+  count(prefer_abc) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  knitr::kable(col.names = c("Blind-tasting choice", "n", "%"),
+               caption = "Blind-tasting choice among Coffees A–C")
+```
+
+The analytic sample is dominated by respondents who prefer light roasts
+(47.6%), while only 10.9% prefer dark roasts. Overall, only 49.1% of
+respondents chose the coffee matching their stated roast preference in the
+blind tasting.
+
+```{r rq1-crosstab}
+coffee_survey %>%
+  count(roast_level, prefer_abc) %>%
+  pivot_wider(names_from = prefer_abc, values_from = n) %>%
+  knitr::kable(col.names = c("Stated roast preference",
+                             "Coffee A (light)", "Coffee B (medium)",
+                             "Coffee C (dark)"),
+               caption = paste("Blind-tasting choice by stated roast",
+                               "preference (counts; matching choices are",
+                               "Light–A, Medium–B, Dark–C)"))
+```
+
+```{r rq1-plot, fig.width = 7, fig.height = 5}
+p_rq1 <- coffee_survey %>%
+  ggplot(aes(x = roast_level, fill = prefer_abc)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Blind-tasting choice by stated roast preference",
+    subtitle = "Coffee A = light, Coffee B = medium, Coffee C = dark roast",
+    x = "Stated roast preference", y = "Proportion of respondents",
+    fill = "Blind-tasting choice"
+  ) +
+  theme_minimal()
+
+p_rq1
+```
+
+```{r rq1-table}
+coffee_survey %>%
+  group_by(roast_level) %>%
+  summarise(
+    n = n(),
+    n_consistent = sum(is_consistent),
+    consistency_rate = round(mean(is_consistent) * 100, 1)
+  ) %>%
+  knitr::kable(col.names = c("Stated roast preference", "n",
+                             "n consistent", "Consistency rate (%)"),
+               caption = "Consistency rate by stated roast preference")
+```
+
+Consistency varied substantially across stated roast groups. Light-roast fans
+were the most consistent: 63.7% chose Coffee A. In contrast, medium-roast fans
+chose Coffees A, B, and C in nearly equal proportions, so their consistency
+rate (34.9%) was barely above the 33% that would be expected if respondents had
+chosen among the three coffees at random. Among dark-roast fans, more
+respondents chose the medium roast (Coffee B, ~45%) than the dark roast
+(Coffee C, 39.6%). Note that Coffee A was the most popular choice overall
+(44.3%), which partly explains the high consistency in the light-roast group.
 
 ### Expertise and observed agreement
 
-<!-- Insert expertise distributions and observed match rates. -->
+```{r expertise-distribution}
+p_expertise_dist <- coffee_survey %>%
+  ggplot(aes(x = expertise, fill = expertise_group)) +
+  geom_bar() +
+  scale_x_continuous(breaks = 1:10) +
+  labs(
+    title = "Distribution of self-reported coffee expertise",
+    x = "Expertise (1-10)", y = "Number of respondents",
+    fill = "Expertise group"
+  ) +
+  theme_minimal()
+
+p_expertise_dist
+```
+
+```{r rq2-group-table}
+coffee_survey %>%
+  group_by(expertise_group) %>%
+  summarise(
+    n = n(),
+    consistency_rate = round(mean(is_consistent) * 100, 1)
+  ) %>%
+  knitr::kable(col.names = c("Expertise group", "n",
+                             "Consistency rate (%)"),
+               caption = "Consistency rate by expertise group")
+```
+
+```{r rq2-plot, fig.width = 7, fig.height = 5}
+# Observed consistency rate at each expertise score
+rate_by_expertise <- coffee_survey %>%
+  group_by(expertise) %>%
+  summarise(rate = mean(is_consistent), n = n())
+
+p_rq2 <- ggplot(coffee_survey, aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  geom_point(data = rate_by_expertise, aes(y = rate, size = n)) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Preference consistency by self-reported expertise",
+    subtitle = paste(
+      "Points: observed rate at each score (size = n)",
+      "Line: logistic fit with 95% confidence band",
+      sep = "\n"
+    ),
+    x = "Expertise (1-10)", y = "Consistency rate", size = "n"
+  ) +
+  theme_minimal()
+
+p_rq2
+```
+
+```{r rq2-by-roast, fig.width = 9, fig.height = 4}
+p_rq2_by_roast <- ggplot(coffee_survey,
+                         aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  facet_wrap(~ roast_level) +
+  scale_x_continuous(breaks = seq(1, 10, 3)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Consistency by expertise, within each stated roast group",
+    x = "Expertise (1-10)", y = "Consistency rate"
+  ) +
+  theme_minimal()
+
+p_rq2_by_roast
+```
+
+```{r rq2-roast-by-expertise}
+coffee_survey %>%
+  count(expertise_group, roast_level) %>%
+  group_by(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  ungroup() %>%
+  select(-n) %>%
+  pivot_wider(names_from = roast_level, values_from = pct) %>%
+  knitr::kable(caption = paste("Stated roast preference by expertise",
+                               "group (row %)"))
+```
+
+```{r rq2-choice-by-expertise}
+coffee_survey %>%
+  count(expertise_group, prefer_abc) %>%
+  group_by(expertise_group) %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  ungroup() %>%
+  select(-n) %>%
+  pivot_wider(names_from = prefer_abc, values_from = pct) %>%
+  knitr::kable(caption = paste("Blind-tasting choice by expertise",
+                               "group (row %)"))
+```
+
+Overall, consistency increased with self-reported expertise: 41.4% in the
+low-expertise group, 46.8% in the medium group, and 55.9% in the high group.
+The logistic fit suggests an increase from roughly 36% at an expertise score
+of 1 to about 61% at a score of 10. Observed rates at the extremes (scores 1,
+9, and 10) are based on few respondents and should be interpreted with
+caution.
+
+However, this overall trend masks opposite patterns across stated roast
+groups. Among light-roast fans, consistency rose steeply with expertise (from
+roughly 35% to 80%), whereas among medium- and dark-roast fans it declined as
+expertise increased.
+
+Two patterns explain this. First, higher-expertise respondents were much more
+likely to state a light-roast preference (29.5% in the low group vs. 61.2% in
+the high group). Second, they were also much more likely to choose Coffee A,
+the light roast, in the blind tasting (29.8% vs. 55.1%), regardless of their
+stated preference. Low-expertise respondents, by contrast, chose among the
+three coffees almost evenly, close to what random choice would produce. As a
+result, high-expertise light-roast fans were highly consistent, while
+high-expertise medium- and dark-roast fans often chose the light roast
+instead.
+
+Taken together, the positive association between expertise and consistency
+appears to reflect experts' shared preference for light roasts rather than a
+general improvement in knowing one's own taste. Because the effect of
+expertise differs by stated roast preference, we include an expertise × roast
+level interaction in the regression model.
+
+### Sensory ratings of the stated-preference coffee
+
+To explore why some respondents did not choose the coffee matching their
+stated preference, we compared how matched and mismatched respondents rated
+that coffee (Light → Coffee A, Medium → Coffee B, Dark → Coffee C). We
+compared ratings within each stated roast group, because pooling across groups
+would compare ratings of different coffees.
+
+```{r sensory-data}
+# For each respondent, take the bitterness and acidity ratings of
+# the coffee matching their stated roast preference
+# (Light -> A, Medium -> B, Dark -> C)
+stated_ratings <- coffee_survey %>%
+  mutate(
+    bitterness = case_when(
+      roast_level == "Light"  ~ coffee_a_bitterness,
+      roast_level == "Medium" ~ coffee_b_bitterness,
+      roast_level == "Dark"   ~ coffee_c_bitterness
+    ),
+    acidity = case_when(
+      roast_level == "Light"  ~ coffee_a_acidity,
+      roast_level == "Medium" ~ coffee_b_acidity,
+      roast_level == "Dark"   ~ coffee_c_acidity
+    ),
+    match = factor(is_consistent, levels = c(0, 1),
+                   labels = c("Mismatch", "Match"))
+  ) %>%
+  select(roast_level, match, bitterness, acidity) %>%
+  pivot_longer(c(bitterness, acidity),
+               names_to = "attribute", values_to = "score") %>%
+  drop_na(score)
+```
+
+```{r sensory-plot, fig.width = 9, fig.height = 6}
+p_sensory <- stated_ratings %>%
+  ggplot(aes(x = match, y = score, fill = match)) +
+  geom_boxplot() +
+  facet_grid(attribute ~ roast_level) +
+  labs(
+    title = "Ratings of the coffee matching stated roast preference",
+    x = NULL, y = "Rating (1-5)"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+p_sensory
+```
+
+**How to read this figure.** Each column corresponds to a stated roast
+preference and shows ratings of the coffee matching that preference: the Light
+column shows ratings of Coffee A (light roast), the Medium column shows Coffee B
+(medium roast), and the Dark column shows Coffee C (dark roast). The top row
+shows acidity and the bottom row shows bitterness, both rated on a 1–5 scale
+(higher = stronger). Within each panel, "Match" respondents chose the coffee
+corresponding to their stated preference in the blind tasting, and "Mismatch"
+respondents chose a different coffee. Because both groups in a panel rated the
+same coffee, any difference reflects how differently they perceived it.
+
+```{r sensory-table}
+# Mean ratings, since boxplots of a 1-5 scale can look identical
+stated_ratings %>%
+  group_by(roast_level, attribute, match) %>%
+  summarise(mean_score = round(mean(score), 2), .groups = "drop") %>%
+  pivot_wider(names_from = match, values_from = mean_score) %>%
+  mutate(diff = round(Mismatch - Match, 2)) %>%
+  knitr::kable(col.names = c("Stated roast", "Attribute",
+                             "Mismatch (mean)", "Match (mean)",
+                             "Difference"),
+               caption = paste("Mean ratings of the stated-preference",
+                               "coffee by agreement"))
+```
+
+Mismatched respondents generally perceived their "preferred" roast less
+favorably. Among light-roast fans, those who did not choose Coffee A rated it
+as more bitter (mean 2.23 vs. 1.93) and less acidic (3.60 vs. 3.77) than those
+who did. In other words, they experienced it as less bright and more bitter
+than a typical light roast. Among medium-roast fans, mismatched respondents
+rated Coffee B as slightly more bitter and more acidic. Among dark-roast fans,
+bitterness ratings of Coffee C were nearly identical (2.92 vs. 2.90), but
+mismatched respondents found it more acidic (2.56 vs. 2.25), which runs
+counter to the low-acidity profile typically associated with dark roasts.
+
+These differences are small on a 1–5 scale, and because ratings and choices
+were made during the same tasting, we cannot tell whether perceived bitterness
+or acidity led to the choice or vice versa. Still, the pattern suggests that
+mismatches partly reflect a gap between what respondents expect a given roast
+to taste like and how they actually experience it.
+
+### Black coffee habit and agreement
+
+```{r black-coffee-consistency}
+coffee_survey %>%
+  filter(!is.na(is_black_coffee)) %>%
+  group_by(is_black_coffee) %>%
+  summarise(
+    n = n(),
+    consistency_rate = round(mean(is_consistent) * 100, 1)
+  ) %>%
+  knitr::kable(col.names = c("Drinks coffee black", "n",
+                             "Consistency rate (%)"),
+               caption = "Consistency rate by black-coffee habit")
+```
+
+```{r black-coffee-by-expertise}
+coffee_survey %>%
+  group_by(expertise_group) %>%
+  summarise(
+    black_coffee_rate =
+      round(mean(is_black_coffee, na.rm = TRUE) * 100, 1)
+  ) %>%
+  knitr::kable(col.names = c("Expertise group",
+                             "Black-coffee drinkers (%)"),
+               caption = "Share of black-coffee drinkers by expertise group")
+```
+
+Respondents who usually drink their coffee black were more consistent than
+those who add milk, sugar, or other ingredients (53.4% vs. 43.7%).
+Black-coffee drinking also rose with expertise, from 37.9% in the
+low-expertise group to 65.6% in the high group. Because the blind-tasting
+coffees were served black, habitual black-coffee drinkers may find it easier
+to recognize their preferred roast. Since this habit is associated with both
+expertise and consistency, part of the expertise–consistency association seen
+above may reflect drinking habits. This supports including `is_black_coffee`
+as a covariate in the regression model.
+
+### Summary of exploratory findings
+
+Only about half of respondents (49.1%) chose the coffee matching their stated
+roast preference in the blind tasting. Consistency was highest among
+light-roast fans (63.7%) and lowest among medium-roast fans (34.9%), who chose
+among Coffees A, B, and C almost evenly; dark-roast fans more often chose the
+medium roast than the dark roast.
+
+Consistency rose with self-reported expertise overall (41.4% to 55.9% from the
+low to the high group), but this trend was driven by light-roast fans; among
+medium- and dark-roast fans, consistency declined with expertise. This pattern
+reflects experts' strong preference for the light roast, both in what they
+stated and in what they chose blind. Mismatched respondents also tended to
+perceive their "preferred" roast less favorably, for example rating Coffee A
+as more bitter, although these differences were small. Finally, habitual
+black-coffee drinkers were more consistent and more common among
+high-expertise respondents.
+
+These patterns motivate the formal analyses in the next section: we test
+whether stated and blind preferences are associated, and fit a logistic
+regression including an expertise × roast level interaction and black-coffee
+habit to examine the role of expertise after accounting for these factors.
+
+```{r save-figures, include=FALSE}
+# Save EDA figures so that the other website pages
+# (index, preferences, expertise) can display them with
+# knitr::include_graphics("figures/<file>.png").
+dir.create("figures", showWarnings = FALSE)
+ggsave("figures/rq1_stated_vs_blind.png", p_rq1,
+       width = 7, height = 5, dpi = 300)
+ggsave("figures/expertise_distribution.png", p_expertise_dist,
+       width = 7, height = 5, dpi = 300)
+ggsave("figures/rq2_consistency_by_expertise.png", p_rq2,
+       width = 7, height = 5, dpi = 300)
+ggsave("figures/rq2_by_roast.png", p_rq2_by_roast,
+       width = 9, height = 4, dpi = 300)
+ggsave("figures/sensory_ratings.png", p_sensory,
+       width = 9, height = 6, dpi = 300)
+```
 
 ## Statistical analysis
 
@@ -182,9 +698,14 @@ Document data paths, scripts, software versions,
 and the order needed to reproduce the analysis.
 -->
 
-The website can be rebuilt from the project root using:
+All data cleaning and exploratory analysis code is contained in this report,
+which reads the raw survey data directly from the TidyTuesday repository.
+Knitting this report also saves the figures used on the other website pages
+to the `figures/` folder. To rebuild everything, first knit this report and
+then render the website from the project root:
 
 ```{r render-instructions, eval=FALSE}
+rmarkdown::render("full_report.Rmd")
 rmarkdown::render_site()
 ```
 

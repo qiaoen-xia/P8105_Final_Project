@@ -1,0 +1,35 @@
+---
+title: "Do We Know What Coffee We Like? — Main Analysis"
+output:
+  github_document:
+    html_preview: false
+---
+
+```{r analysis-root, include=FALSE}
+knitr::opts_knit$set(root.dir = getwd())
+```
+
+```{r child='analysis/setup.Rmd'}
+```
+
+```{r child='analysis/preferences.Rmd'}
+```
+
+```{r child='analysis/expertise.Rmd'}
+```
+
+```{r child='analysis/coffee_d.Rmd'}
+```
+
+## Reproduce this document
+
+From the project root in an R session with Pandoc available, run:
+
+```{r render-document, eval=FALSE}
+rmarkdown::render(
+  "main_analysis.Rmd",
+  output_format = rmarkdown::github_document(html_preview = FALSE)
+)
+```
+
+The explicit output format selects GitHub Markdown in this website project.

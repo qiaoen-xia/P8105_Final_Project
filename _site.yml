@@ -6,6 +6,8 @@ exclude:
   - "Report.Rmd"
   - "data_cleaning.Rmd"
   - "coffee_data_explore.Rmd"
+  - "main_analysis.Rmd"
+  - "analysis"
 
 navbar:
   title: "Know Your Coffee?"

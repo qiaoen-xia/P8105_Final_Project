@@ -2,108 +2,21 @@
 title: "Does Expertise Matter?"
 ---
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(
-  echo = FALSE,
-  message = FALSE,
-  warning = FALSE,
-  fig.width = 8,
-  fig.height = 5,
-  fig.align = "center"
-)
+```{r website-options, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, fig.align = "center")
 ```
 
-## Does knowing coffee mean knowing your preference?
-
-We examine whether respondents with higher self-rated coffee expertise
-are more likely to choose the sample matching their stated roast
-preference.
-
-The outcome is the binary A–C match indicator introduced on the
-[previous page](preferences.html).
-
-## How is expertise distributed?
-
-Respondents rate their coffee expertise on a scale from 1 to 10.
-
-<div class="placeholder">
-Number of respondents at each expertise score in the regression sample.
-</div>
-
-<!-- Add observed sample sizes and note missing expertise responses. -->
-
-## What do the observed match rates show?
-
-<div class="placeholder">
-Match rates by expertise with confidence intervals.
-Show separate panels for stated Light, Medium, and Dark preferences.
-</div>
-
-<!--
-Describe the observed pattern.
-Consider sample sizes when interpreting individual expertise scores.
--->
-
-## Accounting for other differences
-
-We use logistic regression to examine the association between
-self-rated expertise and preference agreement, adjusting for:
-
-- Stated roast preference.
-- Daily coffee consumption.
-
-Daily consumption is included as a categorical variable to preserve
-the survey's response categories.
-
-```{r logistic-example, eval=FALSE}
-# Create regression_data before enabling this chunk.
-# It should contain one row per eligible respondent,
-# a numeric 0/1 match outcome, and complete model variables.
-
-regression_data$roast_level <- factor(
-  regression_data$roast_level
-)
-
-regression_data$cups <- factor(
-  regression_data$cups
-)
-
-match_model <- glm(
-  match ~ expertise + roast_level + cups,
-  family = binomial(),
-  data = regression_data
-)
-
-summary(match_model)
+```{r analysis-root, include=FALSE}
+knitr::opts_knit$set(root.dir = getwd())
 ```
 
-We assess whether a linear expertise term on the log-odds scale
-adequately describes the observed relationship.
+```{r child='analysis/setup.Rmd'}
+```
 
-## How does the estimated matching probability change?
-
-<div class="placeholder">
-Adjusted predicted match probability by expertise,
-with 95% confidence intervals.
-</div>
-
-<!--
-State how predictions were calculated:
-holding other variables at specified values,
-or averaging predictions over the analysis sample.
-
-Add the expertise odds ratio, confidence interval,
-and a concise interpretation.
--->
-
-## What does this tell us?
-
-Results will be added after completing the analysis.
-
-We interpret the findings as associations within this tasting sample.
-Expertise is self-rated, and participants chose to take part in the survey.
+```{r child='analysis/expertise.Rmd'}
+```
 
 <div class="page-navigation">
-<a href="preferences.html">← Preferences & Choices</a>
-<a href="report.html">Full Report →</a>
+<a href="preferences.html">Preferences &amp; Choices</a>
+<a href="full_report.html">Full Report</a>
 </div>

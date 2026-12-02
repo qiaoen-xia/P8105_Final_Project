@@ -57,22 +57,23 @@ and A–D for a supplementary comparison.
 ## Data
 ### Key variables
 
-| Variable | Survey question | Role |
-|:---------|:----------------|:-----|
+| Variable | Survey question | Role  |
+|:---------|:----------------|:-------------|
 | `submission_id` | | Respondent identifier |
-| `roast_level` | What roast level of coffee do you prefer? (asked before tasting) | Stated preference |
-| `prefer_abc` | Between Coffee A, Coffee B, and Coffee C, which did you prefer? (asked after blind tasting) | Favorite among A–C (actual blind-tasting choice) |
-| `prefer_overall` | | Favorite among A–D |
-| `prefer_ad` | | Direct A–D preference |
-| `is_consistent` | Derived | A–C binary agreement outcome (1 = blind choice matches stated roast) |
-| `expertise` | How would you rate your own coffee expertise? (1–10) | Self-rated expertise; main predictor for RQ2 |
-| `expertise_group` | Derived | Expertise in three groups for comparisons |
+| `roast_level` | What roast level of coffee do you prefer? | Stated roast preference (before tasting) |
+| `prefer_abc` | Between Coffee A, Coffee B, and Coffee C, which did you prefer? | Favorite among A–C (blind-tasting choice) |
+| `prefer_overall` | What was your favorite overall coffee? | Favorite among A–D |
+| `prefer_ad` | Between Coffee A and Coffee D, which did you prefer? | Direct A–D comparison |
+| `is_consistent` | Derived | Binary agreement outcome (1 = blind choice matches stated roast preference) |
+| `expertise` | How would you rate your own coffee expertise? | Self-rated expertise; main predictor for RQ2 |
+| `expertise_group` | Derived | Self-rated expertise categorized into Low, Medium, and High groups |
 | `additions` | Do you usually add anything to your coffee? | Used to create `is_black_coffee` |
-| `is_black_coffee` | Derived | 1 = drinks coffee black with no additions |
-| `cups` | | Daily coffee consumption |
-| `brew` | | Brewing methods |
-| `coffee_a/b/c_bitterness`, `coffee_a/b/c_acidity` | Bitterness and acidity ratings for each coffee (1–5) | Sensory comparison |
-| `A–D personal preference ratings` | | Sample evaluations |
+| `is_black_coffee` | Derived | Binary indicator (1 = drinks coffee black with no additions) |
+| `cups` | How many cups of coffee do you typically drink per day? | Daily coffee consumption |
+| `brew` | How do you brew coffee at home? | Home brewing methods |
+| `coffee_a_bitterness`, `coffee_b_bitterness`, `coffee_c_bitterness` | How bitter was Coffee A/B/C? | Bitterness ratings for sensory comparison |
+| `coffee_a_acidity`, `coffee_b_acidity`, `coffee_c_acidity` | How acidic was Coffee A/B/C? | Acidity ratings for sensory comparison |
+| `coffee_a_personal_preference` – `coffee_d_personal_preference` | How much did you like Coffee A/B/C/D? | Individual preference ratings for each coffee |
 
 ### Data sources
 We will use the [May 14, 2024 TidyTuesday Coffee Survey](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-05-14).

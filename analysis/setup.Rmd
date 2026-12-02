@@ -1,0 +1,66 @@
+```{r setup, message=FALSE}
+library(readr)
+library(ggplot2)
+knitr::opts_chunk$set(fig.width = 7, fig.height = 4.4, dpi = 144)
+
+coffee <- read_csv(
+  "data/coffee_analytic_sample.csv",
+  col_types = cols(
+    .default = col_skip(),
+    submission_id = col_character(),
+    roast_level = col_character(),
+    prefer_abc = col_character(),
+    is_consistent = col_double(),
+    expertise = col_double(),
+    cups = col_character(),
+    prefer_overall = col_character(),
+    coffee_a_personal_preference = col_double(),
+    coffee_b_personal_preference = col_double(),
+    coffee_c_personal_preference = col_double(),
+    coffee_d_personal_preference = col_double()
+  )
+)
+
+rating_columns <- paste0("coffee_", letters[1:4], "_personal_preference")
+required <- c("submission_id", "roast_level", "prefer_abc",
+              "expertise", "cups", "prefer_overall", rating_columns)
+stopifnot(
+  all(required %in% names(coffee)),
+  nrow(problems(coffee)) == 0,
+  !anyNA(coffee$submission_id),
+  anyDuplicated(coffee$submission_id) == 0
+)
+
+roast_by_choice <- c("Coffee A" = "Light", "Coffee B" = "Medium", "Coffee C" = "Dark")
+roasts <- unname(roast_by_choice)
+choices <- names(roast_by_choice)
+
+valid_roast <- coffee$roast_level %in% roasts
+valid_choice <- coffee$prefer_abc %in% choices
+eligible <- valid_roast & valid_choice
+
+coffee$match <- rep(NA_integer_, nrow(coffee))
+coffee$match[eligible] <- as.integer(
+  coffee$roast_level[eligible] ==
+    unname(roast_by_choice[coffee$prefer_abc[eligible]])
+)
+
+if ("is_consistent" %in% names(coffee)) {
+  stopifnot(identical(coffee$match[eligible], as.integer(coffee$is_consistent[eligible])))
+}
+
+csv_flow <- data.frame(
+  Step = c("Rows in supplied CSV", "Excluded: missing stated roast",
+           "Excluded: other stated roast", "Excluded: no valid A–C choice after roast filter",
+           "Included in main analysis"),
+  N = c(nrow(coffee), sum(is.na(coffee$roast_level)),
+        sum(!valid_roast & !is.na(coffee$roast_level)), sum(valid_roast & !valid_choice),
+        sum(eligible))
+)
+analysis_data <- coffee[eligible, ]
+analysis_data$roast_level <- factor(analysis_data$roast_level, levels = roasts)
+analysis_data$prefer_abc <- factor(analysis_data$prefer_abc, levels = choices)
+
+z <- qnorm(0.975)
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+```

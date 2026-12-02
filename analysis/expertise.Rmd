@@ -1,0 +1,117 @@
+## Does self-rated expertise predict agreement?
+
+The initial model is a binomial logistic regression of A–C match on the original 1–10 expertise score, stated roast, and daily cups. Daily cups are categorical, including the two open-ended categories. The model uses complete records for these variables. Wilson 95% confidence intervals describe observed match rates at each score in the model sample.
+
+```{r expertise-observed}
+cup_levels <- c("Less than 1", "1", "2", "3", "4", "More than 4")
+valid_expertise <- analysis_data$expertise %in% 1:10
+valid_cups <- analysis_data$cups %in% cup_levels
+model_data <- analysis_data[valid_expertise & valid_cups, ]
+model_data$cups <- factor(model_data$cups, levels = cup_levels)
+
+knitr::kable(data.frame(
+  Step = c("Eligible A–C sample", "Excluded: missing or invalid expertise",
+           "Excluded: missing or invalid cups after expertise filter", "Model sample"),
+  N = c(nrow(analysis_data), sum(!valid_expertise),
+        sum(valid_expertise & !valid_cups), nrow(model_data))
+))
+
+observed <- aggregate(
+  cbind(matched = match, n = 1L) ~ expertise, data = model_data, FUN = sum
+)
+observed$rate <- observed$matched / observed$n
+denominator <- 1 + z^2 / observed$n
+center <- (observed$rate + z^2 / (2 * observed$n)) / denominator
+half_width <- z * sqrt(observed$rate * (1 - observed$rate) / observed$n +
+                        z^2 / (4 * observed$n^2)) / denominator
+observed$lower <- center - half_width
+observed$upper <- center + half_width
+knitr::kable(transform(observed, rate = pct(rate), lower = pct(lower), upper = pct(upper)))
+```
+
+### Adjusted model and checks
+
+The reference categories are Light and Less than 1 cup per day. The expertise odds ratio compares scores one point apart at the same roast preference and daily consumption category. We check the linear log-odds specification using a likelihood ratio test against a model with expertise as a categorical score. We also check the expertise-by-roast interaction suggested by the EDA.
+
+```{r expertise-model}
+expertise_model <- glm(match ~ expertise + roast_level + cups,
+                       data = model_data, family = binomial())
+stopifnot(expertise_model$converged)
+coefficient_table <- coef(summary(expertise_model))
+log_or <- coefficient_table[, "Estimate"]
+se <- coefficient_table[, "Std. Error"]
+odds_ratios <- data.frame(
+  Term = names(log_or), OR = exp(log_or),
+  Lower = exp(log_or - z * se), Upper = exp(log_or + z * se),
+  row.names = NULL
+)
+knitr::kable(odds_ratios[odds_ratios$Term != "(Intercept)", ], digits = 3, row.names = FALSE,
+             caption = "Adjusted odds ratios and 95% Wald confidence intervals")
+
+score_factor_model <- update(expertise_model, . ~ . - expertise + factor(expertise))
+interaction_model <- update(expertise_model, . ~ . + expertise:roast_level)
+stopifnot(score_factor_model$converged, interaction_model$converged)
+
+linearity_check <- anova(expertise_model, score_factor_model, test = "LRT")
+interaction_check <- anova(expertise_model, interaction_model, test = "LRT")
+linearity_check
+interaction_check
+```
+
+In the initial model (`r nrow(model_data)` respondents), each one-point increase in expertise was associated with an odds ratio of **`r sprintf("%.3f", odds_ratios$OR[2])`** (95% CI `r sprintf("%.3f to %.3f", odds_ratios$Lower[2], odds_ratios$Upper[2])`). The factor-score model improved fit (likelihood ratio p = `r format.pval(linearity_check[2, "Pr(>Chi)"], digits = 3)`), so the straight-line log-odds trend is an approximation. The interaction test also indicated that the expertise slope varied by stated roast (p = `r format.pval(interaction_check[2, "Pr(>Chi)"], digits = 3, eps = 0)`). The common odds ratio should therefore be read as a summary of the initial model.
+
+```{r expertise-by-roast}
+reference <- data.frame(
+  expertise = 1,
+  roast_level = factor(roasts, levels = roasts),
+  cups = factor(cup_levels[1], levels = cup_levels)
+)
+interaction_terms <- delete.response(terms(interaction_model))
+slope_contrasts <- model.matrix(interaction_terms, transform(reference, expertise = 2)) -
+  model.matrix(interaction_terms, reference)
+roast_slopes <- drop(slope_contrasts %*% coef(interaction_model))
+roast_se <- sqrt(diag(slope_contrasts %*% vcov(interaction_model) %*% t(slope_contrasts)))
+knitr::kable(data.frame(
+  Roast = roasts,
+  OR = exp(roast_slopes),
+  Lower = exp(roast_slopes - z * roast_se),
+  Upper = exp(roast_slopes + z * roast_se)
+), digits = 3, caption = "Expertise odds ratios by stated roast from the interaction model")
+```
+
+The interaction model estimates higher odds of matching at higher expertise in the Light group and lower odds in the Medium and Dark groups. These are associations with self-rated expertise. Scores 9 and 10 have relatively few observations and visibly wider observed intervals.
+
+### Adjusted match probabilities
+
+For each expertise score, assign that score to everyone in the regression sample, predict using each person's observed roast and cups, and average the resulting probabilities. The confidence interval uses the delta method with the model's coefficient covariance matrix. The figure also shows observed match rates for comparison.
+
+```{r expertise-probabilities}
+average_probability <- function(score, model, reference_data) {
+  new_data <- transform(reference_data, expertise = score)
+  x <- model.matrix(delete.response(terms(model)), new_data,
+                    contrasts.arg = model$contrasts, xlev = model$xlevels)
+  probability <- plogis(drop(x %*% coef(model)))
+  gradient <- colMeans(x * (probability * (1 - probability)))
+  estimate <- mean(probability)
+  se_probability <- sqrt(drop(t(gradient) %*% vcov(model) %*% gradient))
+  se_logit <- se_probability / (estimate * (1 - estimate))
+  interval <- plogis(qlogis(estimate) + c(-1, 1) * z * se_logit)
+  data.frame(expertise = score, rate = estimate, lower = interval[1], upper = interval[2])
+}
+
+predicted <- do.call(rbind, lapply(1:10, average_probability,
+                                  model = expertise_model, reference_data = model_data))
+knitr::kable(transform(predicted, rate = pct(rate), lower = pct(lower), upper = pct(upper)),
+             caption = "Average adjusted match probabilities under the initial model")
+ggplot(predicted, aes(expertise, rate)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), fill = "#d7b18b", alpha = 0.55) +
+  geom_line(colour = "#784421", linewidth = 1) +
+  geom_errorbar(data = observed, aes(ymin = lower, ymax = upper), width = 0.12) +
+  geom_point(data = observed, size = 2) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(x = "Self-rated expertise", y = "Match probability",
+       caption = "Points: observed rates with Wilson intervals. Line: initial model averages (95% band).") +
+  theme_minimal(base_size = 12)
+```
+

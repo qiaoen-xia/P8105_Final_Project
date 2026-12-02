@@ -1,0 +1,67 @@
+## Coffee D: comparing three- and four-coffee choices
+
+Coffee A and Coffee D are both light roasts, with washed and natural processing respectively. The rating display keeps A and D distinct and uses available personal-preference ratings for each cup within the supplied A–C sample.
+
+```{r coffee-ratings}
+rating_data <- data.frame(
+  Coffee = factor(rep(paste("Coffee", LETTERS[1:4]), each = nrow(analysis_data)),
+                  levels = paste("Coffee", LETTERS[1:4])),
+  Rating = unlist(analysis_data[rating_columns], use.names = FALSE)
+)
+rating_counts <- with(rating_data, table(Coffee, Rating, useNA = "ifany"))
+knitr::kable(rating_counts, caption = "Personal-preference rating counts and missing ratings by coffee")
+
+ggplot(subset(rating_data, !is.na(Rating)),
+       aes(Coffee, fill = factor(Rating, levels = 1:5))) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  scale_fill_brewer(palette = "YlOrBr", direction = -1) +
+  labs(x = NULL, y = "Share of available ratings", fill = "Rating") +
+  theme_minimal(base_size = 12)
+```
+
+For the paired comparison, each respondent must have answered both `prefer_abc` and `prefer_overall`. The four-coffee mapping assigns both A and D to Light, B to Medium, and C to Dark. The two match rates use the same respondents overall and within each stated roast group.
+
+```{r paired-comparison}
+overall_mapping <- c(roast_by_choice, "Coffee D" = "Light")
+valid_overall <- analysis_data$prefer_overall %in% names(overall_mapping)
+paired <- analysis_data[valid_overall, ]
+paired$match_four <- as.integer(
+  paired$roast_level == unname(overall_mapping[paired$prefer_overall])
+)
+paired_summary <- function(data) {
+  change <- data$match_four - data$match
+  gap <- mean(change)
+  half_width <- z * sd(change) / sqrt(length(change))
+  data.frame(
+    N = nrow(data), Three_matches = sum(data$match), Four_matches = sum(data$match_four),
+    Three_rate = mean(data$match), Four_rate = mean(data$match_four),
+    Gained = sum(change == 1), Lost = sum(change == -1),
+    Difference = gap, Lower = gap - half_width, Upper = gap + half_width
+  )
+}
+paired_groups <- c(list(Overall = paired), split(paired, paired$roast_level))
+paired_rates <- do.call(rbind, lapply(paired_groups, paired_summary))
+paired_report <- transform(paired_rates,
+  Three_rate = pct(Three_rate), Four_rate = pct(Four_rate),
+  Difference = sprintf("%+.1f", 100 * Difference),
+  Lower = sprintf("%+.1f", 100 * Lower), Upper = sprintf("%+.1f", 100 * Upper)
+)
+knitr::kable(paired_report,
+  caption = "Paired comparison. Difference and approximate paired 95% confidence limits are in percentage points.")
+
+paired_plot <- rbind(
+  data.frame(Group = row.names(paired_rates), Question = "Three coffees", Rate = paired_rates$Three_rate),
+  data.frame(Group = row.names(paired_rates), Question = "Four coffees", Rate = paired_rates$Four_rate)
+)
+paired_plot$Group <- factor(paired_plot$Group, levels = c("Overall", roasts))
+ggplot(paired_plot, aes(Group, Rate, colour = Question, group = Question)) +
+  geom_point(position = position_dodge(width = 0.45), size = 3) +
+  scale_colour_manual(values = c("Three coffees" = "#ad6733", "Four coffees" = "#354c66")) +
+  scale_y_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
+  labs(x = "Stated roast preference", y = "Match rate", colour = NULL) +
+  theme_minimal(base_size = 12)
+```
+
+The paired sample includes **`r nrow(paired)` respondents** (`r sum(!valid_overall)` excluded for missing or invalid four-coffee choice). The overall match rate was **`r pct(paired_rates$Three_rate[1])`** with three coffees and **`r pct(paired_rates$Four_rate[1])`** with four. In the paired comparison, `r paired_rates$Gained[1]` respondents changed from mismatch to match and `r paired_rates$Lost[1]` changed from match to mismatch. Agreement rose most for the Light group and fell in both the Medium and Dark groups. The choice sets offer different opportunities for a match: the four-coffee question gives Light two eligible samples, while Medium and Dark still have one each. The paired differences describe agreement under these two survey questions.
+

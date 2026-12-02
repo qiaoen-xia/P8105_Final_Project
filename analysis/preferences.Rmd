@@ -1,0 +1,77 @@
+## Research question and sample
+
+Is stated roast preference associated with the favorite coffee chosen in the A–C blind tasting? Coffee A represents Light, B represents Medium, and C represents Dark. The outcome uses the direct favorite question, so individual tasting scores and tied ratings play no role.
+
+This analysis uses the supplied `data/coffee_analytic_sample.csv`. The EDA report (pp. 2–3) records 4,042 original submissions, 3,744 with a Light, Medium, or Dark preference, 3,578 also with a valid A–C choice, and 3,575 after excluding three respondents who did not report expertise. The first filter removed 298 submissions with other roast labels (Blonde, Nordic, French, Italian) or a missing roast response. The next removed 166 without a valid A–C choice among those remaining. The supplied CSV cannot identify those excluded records or separate the 298 by reason. All estimates below use the 3,575 supplied submissions.
+
+## Read and validate the analysis data
+
+```{r sample-flow}
+knitr::kable(csv_flow)
+```
+
+## Stated roast preference and blind choice
+
+Each heatmap row uses the number of respondents with that stated roast preference as its denominator. Each cell displays the percentage and count. Outlined cells mark matches.
+
+```{r heatmap}
+choice_counts <- with(analysis_data, table(roast_level, prefer_abc))
+stopifnot(all(rowSums(choice_counts) > 0), all(colSums(choice_counts) > 0))
+knitr::kable(choice_counts, caption = "Respondent counts by stated roast and A–C choice")
+
+heatmap_data <- as.data.frame(choice_counts, responseName = "count")
+heatmap_data$row_share <- as.vector(prop.table(choice_counts, margin = 1))
+heatmap_data$diagonal <- as.character(heatmap_data$roast_level) ==
+  unname(roast_by_choice[as.character(heatmap_data$prefer_abc)])
+heatmap_data$label <- sprintf("%.1f%%\n(n = %s)", 100 * heatmap_data$row_share,
+                              format(heatmap_data$count, big.mark = ",", trim = TRUE))
+
+ggplot(heatmap_data, aes(prefer_abc, roast_level)) +
+  geom_tile(aes(fill = row_share), colour = "white", linewidth = 0.9) +
+  geom_tile(data = subset(heatmap_data, diagonal), fill = NA,
+            colour = "#382617", linewidth = 1) +
+  geom_text(aes(label = label), colour = "#21170f", lineheight = 0.95) +
+  scale_x_discrete(labels = paste(choices, roasts, sep = "\n")) +
+  scale_y_discrete(limits = rev(roasts)) +
+  scale_fill_gradient(low = "#fff8ed", high = "#ce9865", limits = c(0, 1),
+                      labels = scales::label_percent()) +
+  labs(x = "Favorite among A–C", y = "Stated roast preference", fill = "Row share") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank())
+```
+
+## How often did choices match?
+
+```{r match-rates}
+groups <- c(list(Overall = analysis_data$match),
+            split(analysis_data$match, analysis_data$roast_level))
+match_rates <- data.frame(
+  Group = names(groups),
+  Matched = vapply(groups, sum, numeric(1)),
+  Total = lengths(groups),
+  row.names = NULL
+)
+match_rates$Rate <- match_rates$Matched / match_rates$Total
+knitr::kable(transform(match_rates, Rate = sprintf("%.1f%%", 100 * Rate)))
+```
+
+Overall, **`r sprintf("%.1f%%", 100 * match_rates$Rate[1])`** matched their stated roast preference. The Light group matched most frequently (`r sprintf("%.1f%%", 100 * match_rates$Rate[2])`), followed by Dark (`r sprintf("%.1f%%", 100 * match_rates$Rate[4])`) and Medium (`r sprintf("%.1f%%", 100 * match_rates$Rate[3])`). Among respondents who stated Dark, Coffee B was the most common choice. The Medium group's choices were spread across all three coffees. Coffee A was the most popular choice overall, which matters when interpreting raw agreement percentages.
+
+## Pearson chi-square test of independence
+
+Under independence, the distribution of A–C choices would be the same across stated roast groups. We check expected cell counts before using the asymptotic Pearson test.
+
+```{r chi-square}
+expected_counts <- outer(rowSums(choice_counts), colSums(choice_counts)) / sum(choice_counts)
+dimnames(expected_counts) <- dimnames(choice_counts)
+knitr::kable(expected_counts, digits = 1, caption = "Expected counts under independence")
+
+stopifnot(all(expected_counts >= 5))
+choice_test <- chisq.test(choice_counts, correct = FALSE)
+choice_test
+```
+
+The smallest expected count is `r sprintf("%.1f", min(expected_counts))`. The test gives **χ²(`r unname(choice_test$parameter)`) = `r sprintf("%.2f", unname(choice_test$statistic))`, p = `r format.pval(choice_test$p.value, digits = 3, eps = 0)`**. This provides evidence of an association between stated roast preference and blind choice in the supplied sample. The heatmap shows that the pattern varies across roast groups, and the match rates show that fewer than half of respondents picked the coffee corresponding to their stated preference.
+
+The survey participants were self-selected. The CSV also excludes respondents with missing required answers and respondents who did not report expertise. Each roast category is represented by one specific sample, so agreement reflects choices among these three coffees and may depend on characteristics beyond roast level. These results describe an association within this sample.
+

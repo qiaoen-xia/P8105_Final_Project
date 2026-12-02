@@ -13,7 +13,7 @@
 
 <title>Full Report</title>
 
-<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/header-attrs-2.29/header-attrs.js"></script>
 <script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link href="site_libs/bootstrap-3.3.5/css/flatly.min.css" rel="stylesheet" />
@@ -411,51 +411,93 @@ and A–D for a supplementary comparison.
 <div id="key-variables" class="section level3">
 <h3>Key variables</h3>
 <table>
+<colgroup>
+<col width="30%" />
+<col width="51%" />
+<col width="18%" />
+</colgroup>
 <thead>
 <tr class="header">
 <th align="left">Variable</th>
+<th align="left">Survey question</th>
 <th align="left">Role</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>submission_id</code></td>
+<td align="left"></td>
 <td align="left">Respondent identifier</td>
 </tr>
 <tr class="even">
 <td align="left"><code>roast_level</code></td>
-<td align="left">Stated roast preference</td>
+<td align="left">What roast level of coffee do you prefer? (asked before
+tasting)</td>
+<td align="left">Stated preference</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>prefer_abc</code></td>
-<td align="left">Favorite among A–C</td>
+<td align="left">Between Coffee A, Coffee B, and Coffee C, which did you
+prefer? (asked after blind tasting)</td>
+<td align="left">Favorite among A–C (actual blind-tasting choice)</td>
 </tr>
 <tr class="even">
 <td align="left"><code>prefer_overall</code></td>
+<td align="left"></td>
 <td align="left">Favorite among A–D</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>prefer_ad</code></td>
+<td align="left"></td>
 <td align="left">Direct A–D preference</td>
 </tr>
 <tr class="even">
-<td align="left"><code>match</code></td>
-<td align="left">Derived A–C binary agreement outcome</td>
+<td align="left"><code>is_consistent</code></td>
+<td align="left">Derived</td>
+<td align="left">A–C binary agreement outcome (1 = blind choice matches
+stated roast)</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>expertise</code></td>
-<td align="left">Self-rated expertise</td>
+<td align="left">How would you rate your own coffee expertise?
+(1–10)</td>
+<td align="left">Self-rated expertise; main predictor for RQ2</td>
 </tr>
 <tr class="even">
-<td align="left"><code>cups</code></td>
-<td align="left">Daily coffee consumption</td>
+<td align="left"><code>expertise_group</code></td>
+<td align="left">Derived</td>
+<td align="left">Expertise in three groups for comparisons</td>
 </tr>
 <tr class="odd">
-<td align="left"><code>brew</code></td>
-<td align="left">Brewing methods</td>
+<td align="left"><code>additions</code></td>
+<td align="left">Do you usually add anything to your coffee?</td>
+<td align="left">Used to create <code>is_black_coffee</code></td>
 </tr>
 <tr class="even">
-<td align="left">A–D personal preference ratings</td>
+<td align="left"><code>is_black_coffee</code></td>
+<td align="left">Derived</td>
+<td align="left">1 = drinks coffee black with no additions</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cups</code></td>
+<td align="left"></td>
+<td align="left">Daily coffee consumption</td>
+</tr>
+<tr class="even">
+<td align="left"><code>brew</code></td>
+<td align="left"></td>
+<td align="left">Brewing methods</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>coffee_a/b/c_bitterness</code>,
+<code>coffee_a/b/c_acidity</code></td>
+<td align="left">Bitterness and acidity ratings for each coffee
+(1–5)</td>
+<td align="left">Sensory comparison</td>
+</tr>
+<tr class="even">
+<td align="left"><code>A–D personal preference ratings</code></td>
+<td align="left"></td>
 <td align="left">Sample evaluations</td>
 </tr>
 </tbody>
@@ -476,38 +518,211 @@ and tasting ratings for samples A through D.</p>
 <div id="data-cleaning-steps" class="section level3">
 <h3>Data Cleaning Steps</h3>
 <ol style="list-style-type: decimal">
-<li><p>Checked missing values: We calculated the number and percentage
-of missing values for each variable to assess data
-completeness.</p></li>
-<li><p>Created an expertise-level variable: We converted the numerical
-expertise variable into four ordered categories:</p></li>
+<li><p><strong>Checked missing values.</strong> We calculated the number
+and percentage of missing values for each variable. Open-text fields
+ending in <code>_other</code> or <code>_specify</code> were almost
+entirely missing because they were only shown to respondents who
+selected “Other”; follow-up questions such as <code>dairy</code> and
+<code>sweetener</code> were missing for respondents who skipped them by
+design. Missingness in our key variables is shown below.</p></li>
+<li><p><strong>Restricted the sample</strong> to respondents who stated
+a Light, Medium, or Dark roast preference, chose a coffee among A, B,
+and C, and reported an expertise score (see <em>Analysis
+samples</em>).</p></li>
+<li><p><strong>Converted categorical variables to factors.</strong>
+<code>roast_level</code> (Light → Medium → Dark) and
+<code>prefer_abc</code> (Coffee A → B → C) were given a meaningful
+order; <code>age</code>, <code>gender</code>, and
+<code>education_level</code> were also converted to factors.</p></li>
+<li><p><strong>Created the agreement outcome
+<code>is_consistent</code>.</strong> Coffees A, B, and C were a light,
+medium, and dark roast, respectively. <code>is_consistent</code> equals
+1 if the blind-tasting choice matches the stated roast preference
+(Light–A, Medium–B, Dark–C) and 0 otherwise.</p></li>
+<li><p><strong>Created <code>is_black_coffee</code>.</strong>
+<code>additions</code> is a multi-select question stored as
+comma-separated text. <code>is_black_coffee</code> equals 1 only if the
+respondent selected “No - just black” and nothing else; respondents who
+reported any addition (including the few who selected both “just black”
+and another addition) were coded 0, and respondents who skipped the
+question were left missing.</p></li>
+<li><p><strong>Grouped expertise into three levels.</strong>
+Self-reported expertise scores were concentrated between 5 and 7.
+Because respondents with the same score must belong to the same group,
+we grouped respondents into Low (1–4), Medium (5–6), and High (7–10)
+expertise, the split that yielded the most comparable group sizes. The
+original 1–10 scores were retained for modeling.</p></li>
 </ol>
-<ul>
-<li>Low (1–3)</li>
-<li>Moderate (4–5)</li>
-<li>High (6–7)</li>
-<li>Very High (8–10)</li>
-</ul>
-<ol start="3" style="list-style-type: decimal">
-<li><p>Removed observations with missing expertise levels: We excluded
-observations with missing values in expertise_level to ensure that this
-variable could be used in subsequent analyses.</p></li>
-<li><p>Converted categorical variables to factors: We converted age,
-gender, education_level, and roast_level from character variables to
-factors so they could be properly treated as categorical variables in
-the analysis.</p></li>
-</ol>
+<table>
+<caption>Missing values in key variables (raw data)</caption>
+<thead>
+<tr class="header">
+<th align="left">Variable</th>
+<th align="right">Missing (n)</th>
+<th align="right">Missing (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">coffee_c_acidity</td>
+<td align="right">291</td>
+<td align="right">7.2</td>
+</tr>
+<tr class="even">
+<td align="left">coffee_c_bitterness</td>
+<td align="right">278</td>
+<td align="right">6.9</td>
+</tr>
+<tr class="odd">
+<td align="left">coffee_b_acidity</td>
+<td align="right">275</td>
+<td align="right">6.8</td>
+</tr>
+<tr class="even">
+<td align="left">prefer_abc</td>
+<td align="right">270</td>
+<td align="right">6.7</td>
+</tr>
+<tr class="odd">
+<td align="left">coffee_b_bitterness</td>
+<td align="right">262</td>
+<td align="right">6.5</td>
+</tr>
+<tr class="even">
+<td align="left">coffee_a_acidity</td>
+<td align="right">263</td>
+<td align="right">6.5</td>
+</tr>
+<tr class="odd">
+<td align="left">coffee_a_bitterness</td>
+<td align="right">244</td>
+<td align="right">6.0</td>
+</tr>
+<tr class="even">
+<td align="left">expertise</td>
+<td align="right">104</td>
+<td align="right">2.6</td>
+</tr>
+<tr class="odd">
+<td align="left">roast_level</td>
+<td align="right">102</td>
+<td align="right">2.5</td>
+</tr>
+<tr class="even">
+<td align="left">additions</td>
+<td align="right">83</td>
+<td align="right">2.1</td>
+</tr>
+</tbody>
+</table>
 </div>
 <div id="analysis-samples" class="section level3">
 <h3>Analysis samples</h3>
+<p>To compare stated and actual preferences, we restricted the sample to
+respondents who:</p>
+<ol style="list-style-type: decimal">
+<li><strong>Stated a Light, Medium, or Dark roast preference.</strong>
+Other categories (Blonde, Nordic, French, Italian) have no direct
+counterpart among Coffees A–C, and missing responses cannot be
+classified.</li>
+<li><strong>Chose a coffee among A, B, and C.</strong> Without a
+blind-tasting choice, consistency cannot be determined.</li>
+<li><strong>Reported an expertise score</strong>, which is required for
+RQ2.</li>
+</ol>
+<p>The table below shows how many respondents remained after each
+step.</p>
+<table>
+<caption>Sample selection</caption>
+<thead>
+<tr class="header">
+<th align="left">Step</th>
+<th align="right">n</th>
+<th align="right">% of raw data</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Raw data</td>
+<td align="right">4042</td>
+<td align="right">100.0</td>
+</tr>
+<tr class="even">
+<td align="left">Stated roast is Light / Medium / Dark</td>
+<td align="right">3744</td>
+<td align="right">92.6</td>
+</tr>
+<tr class="odd">
+<td align="left">Has blind-tasting choice (A/B/C)</td>
+<td align="right">3578</td>
+<td align="right">88.5</td>
+</tr>
+<tr class="even">
+<td align="left">Has expertise score</td>
+<td align="right">3575</td>
+<td align="right">88.4</td>
+</tr>
+</tbody>
+</table>
+<p>Of the 4,042 respondents, 3,575 (88.4%) met all three criteria and
+form our analytic sample, which is used for the descriptive EDA and the
+primary A–C analysis.</p>
+<table>
+<caption>Expertise groups in the analytic sample</caption>
+<thead>
+<tr class="header">
+<th align="left">Expertise group</th>
+<th align="right">n</th>
+<th align="right">%</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">852</td>
+<td align="right">23.8</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">1320</td>
+<td align="right">36.9</td>
+</tr>
+<tr class="odd">
+<td align="left">High</td>
+<td align="right">1403</td>
+<td align="right">39.2</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Black-coffee indicator (NA = did not answer)</caption>
+<thead>
+<tr class="header">
+<th align="right">is_black_coffee</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">0</td>
+<td align="right">1606</td>
+</tr>
+<tr class="even">
+<td align="right">1</td>
+<td align="right">1962</td>
+</tr>
+<tr class="odd">
+<td align="right">NA</td>
+<td align="right">7</td>
+</tr>
+</tbody>
+</table>
+<p>The logistic regression additionally requires a non-missing
+<code>is_black_coffee</code>, so it is based on 3,568 respondents (7 did
+not answer the <code>additions</code> question).</p>
 <!--
-Report the included and excluded respondents for:
-1. Descriptive EDA.
-2. Primary A–C analysis.
-3. Logistic regression.
-4. Paired A–C versus A–D comparison.
-
-Explain each denominator.
+Add the analysis sample for the paired A–C versus A–D comparison
+and explain its denominator.
 -->
 </div>
 </div>
@@ -523,11 +738,438 @@ Explain each denominator.
 </div>
 <div id="agreement-across-roast-preferences" class="section level3">
 <h3>Agreement across roast preferences</h3>
-<!-- Insert the heatmap and match-rate summaries. -->
+<table>
+<caption>Stated roast preference</caption>
+<thead>
+<tr class="header">
+<th align="left">Stated roast preference</th>
+<th align="right">n</th>
+<th align="right">%</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Light</td>
+<td align="right">1700</td>
+<td align="right">47.6</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">1486</td>
+<td align="right">41.6</td>
+</tr>
+<tr class="odd">
+<td align="left">Dark</td>
+<td align="right">389</td>
+<td align="right">10.9</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Blind-tasting choice among Coffees A–C</caption>
+<thead>
+<tr class="header">
+<th align="left">Blind-tasting choice</th>
+<th align="right">n</th>
+<th align="right">%</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Coffee A</td>
+<td align="right">1582</td>
+<td align="right">44.3</td>
+</tr>
+<tr class="even">
+<td align="left">Coffee B</td>
+<td align="right">986</td>
+<td align="right">27.6</td>
+</tr>
+<tr class="odd">
+<td align="left">Coffee C</td>
+<td align="right">1007</td>
+<td align="right">28.2</td>
+</tr>
+</tbody>
+</table>
+<p>The analytic sample is dominated by respondents who prefer light
+roasts (47.6%), while only 10.9% prefer dark roasts. Overall, only 49.1%
+of respondents chose the coffee matching their stated roast preference
+in the blind tasting.</p>
+<table>
+<caption>Blind-tasting choice by stated roast preference (counts;
+matching choices are Light–A, Medium–B, Dark–C)</caption>
+<colgroup>
+<col width="32%" />
+<col width="22%" />
+<col width="24%" />
+<col width="21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Stated roast preference</th>
+<th align="right">Coffee A (light)</th>
+<th align="right">Coffee B (medium)</th>
+<th align="right">Coffee C (dark)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Light</td>
+<td align="right">1083</td>
+<td align="right">292</td>
+<td align="right">325</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">440</td>
+<td align="right">518</td>
+<td align="right">528</td>
+</tr>
+<tr class="odd">
+<td align="left">Dark</td>
+<td align="right">59</td>
+<td align="right">176</td>
+<td align="right">154</td>
+</tr>
+</tbody>
+</table>
+<p><img src="full_report_files/figure-html/rq1-plot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<table>
+<caption>Consistency rate by stated roast preference</caption>
+<thead>
+<tr class="header">
+<th align="left">Stated roast preference</th>
+<th align="right">n</th>
+<th align="right">n consistent</th>
+<th align="right">Consistency rate (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Light</td>
+<td align="right">1700</td>
+<td align="right">1083</td>
+<td align="right">63.7</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">1486</td>
+<td align="right">518</td>
+<td align="right">34.9</td>
+</tr>
+<tr class="odd">
+<td align="left">Dark</td>
+<td align="right">389</td>
+<td align="right">154</td>
+<td align="right">39.6</td>
+</tr>
+</tbody>
+</table>
+<p>Consistency varied substantially across stated roast groups.
+Light-roast fans were the most consistent: 63.7% chose Coffee A. In
+contrast, medium-roast fans chose Coffees A, B, and C in nearly equal
+proportions, so their consistency rate (34.9%) was barely above the 33%
+that would be expected if respondents had chosen among the three coffees
+at random. Among dark-roast fans, more respondents chose the medium
+roast (Coffee B, ~45%) than the dark roast (Coffee C, 39.6%). Note that
+Coffee A was the most popular choice overall (44.3%), which partly
+explains the high consistency in the light-roast group.</p>
 </div>
 <div id="expertise-and-observed-agreement" class="section level3">
 <h3>Expertise and observed agreement</h3>
-<!-- Insert expertise distributions and observed match rates. -->
+<p><img src="full_report_files/figure-html/expertise-distribution-1.png" width="768" style="display: block; margin: auto;" /></p>
+<table>
+<caption>Consistency rate by expertise group</caption>
+<thead>
+<tr class="header">
+<th align="left">Expertise group</th>
+<th align="right">n</th>
+<th align="right">Consistency rate (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">852</td>
+<td align="right">41.4</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">1320</td>
+<td align="right">46.8</td>
+</tr>
+<tr class="odd">
+<td align="left">High</td>
+<td align="right">1403</td>
+<td align="right">55.9</td>
+</tr>
+</tbody>
+</table>
+<p><img src="full_report_files/figure-html/rq2-plot-1.png" width="672" style="display: block; margin: auto;" /></p>
+<p><img src="full_report_files/figure-html/rq2-by-roast-1.png" width="864" style="display: block; margin: auto;" /></p>
+<table>
+<caption>Stated roast preference by expertise group (row %)</caption>
+<thead>
+<tr class="header">
+<th align="left">expertise_group</th>
+<th align="right">Light</th>
+<th align="right">Medium</th>
+<th align="right">Dark</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">29.5</td>
+<td align="right">52.8</td>
+<td align="right">17.7</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">44.8</td>
+<td align="right">44.4</td>
+<td align="right">10.8</td>
+</tr>
+<tr class="odd">
+<td align="left">High</td>
+<td align="right">61.2</td>
+<td align="right">32.1</td>
+<td align="right">6.8</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Blind-tasting choice by expertise group (row %)</caption>
+<thead>
+<tr class="header">
+<th align="left">expertise_group</th>
+<th align="right">Coffee A</th>
+<th align="right">Coffee B</th>
+<th align="right">Coffee C</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">29.8</td>
+<td align="right">36.5</td>
+<td align="right">33.7</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">42.0</td>
+<td align="right">28.2</td>
+<td align="right">29.8</td>
+</tr>
+<tr class="odd">
+<td align="left">High</td>
+<td align="right">55.1</td>
+<td align="right">21.6</td>
+<td align="right">23.3</td>
+</tr>
+</tbody>
+</table>
+<p>Overall, consistency increased with self-reported expertise: 41.4% in
+the low-expertise group, 46.8% in the medium group, and 55.9% in the
+high group. The logistic fit suggests an increase from roughly 36% at an
+expertise score of 1 to about 61% at a score of 10. Observed rates at
+the extremes (scores 1, 9, and 10) are based on few respondents and
+should be interpreted with caution.</p>
+<p>However, this overall trend masks opposite patterns across stated
+roast groups. Among light-roast fans, consistency rose steeply with
+expertise (from roughly 35% to 80%), whereas among medium- and
+dark-roast fans it declined as expertise increased.</p>
+<p>Two patterns explain this. First, higher-expertise respondents were
+much more likely to state a light-roast preference (29.5% in the low
+group vs. 61.2% in the high group). Second, they were also much more
+likely to choose Coffee A, the light roast, in the blind tasting (29.8%
+vs. 55.1%), regardless of their stated preference. Low-expertise
+respondents, by contrast, chose among the three coffees almost evenly,
+close to what random choice would produce. As a result, high-expertise
+light-roast fans were highly consistent, while high-expertise medium-
+and dark-roast fans often chose the light roast instead.</p>
+<p>Taken together, the positive association between expertise and
+consistency appears to reflect experts’ shared preference for light
+roasts rather than a general improvement in knowing one’s own taste.
+Because the effect of expertise differs by stated roast preference, we
+include an expertise × roast level interaction in the regression
+model.</p>
+</div>
+<div id="sensory-ratings-of-the-stated-preference-coffee"
+class="section level3">
+<h3>Sensory ratings of the stated-preference coffee</h3>
+<p>To explore why some respondents did not choose the coffee matching
+their stated preference, we compared how matched and mismatched
+respondents rated that coffee (Light → Coffee A, Medium → Coffee B, Dark
+→ Coffee C). We compared ratings within each stated roast group, because
+pooling across groups would compare ratings of different coffees.</p>
+<p><img src="full_report_files/figure-html/sensory-plot-1.png" width="864" style="display: block; margin: auto;" /></p>
+<p><strong>How to read this figure.</strong> Each column corresponds to
+a stated roast preference and shows ratings of the coffee matching that
+preference: the Light column shows ratings of Coffee A (light roast),
+the Medium column shows Coffee B (medium roast), and the Dark column
+shows Coffee C (dark roast). The top row shows acidity and the bottom
+row shows bitterness, both rated on a 1–5 scale (higher = stronger).
+Within each panel, “Match” respondents chose the coffee corresponding to
+their stated preference in the blind tasting, and “Mismatch” respondents
+chose a different coffee. Because both groups in a panel rated the same
+coffee, any difference reflects how differently they perceived it.</p>
+<table>
+<caption>Mean ratings of the stated-preference coffee by
+agreement</caption>
+<thead>
+<tr class="header">
+<th align="left">Stated roast</th>
+<th align="left">Attribute</th>
+<th align="right">Mismatch (mean)</th>
+<th align="right">Match (mean)</th>
+<th align="right">Difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Light</td>
+<td align="left">acidity</td>
+<td align="right">3.60</td>
+<td align="right">3.77</td>
+<td align="right">-0.17</td>
+</tr>
+<tr class="even">
+<td align="left">Light</td>
+<td align="left">bitterness</td>
+<td align="right">2.23</td>
+<td align="right">1.93</td>
+<td align="right">0.30</td>
+</tr>
+<tr class="odd">
+<td align="left">Medium</td>
+<td align="left">acidity</td>
+<td align="right">2.31</td>
+<td align="right">2.14</td>
+<td align="right">0.17</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="left">bitterness</td>
+<td align="right">2.95</td>
+<td align="right">2.79</td>
+<td align="right">0.16</td>
+</tr>
+<tr class="odd">
+<td align="left">Dark</td>
+<td align="left">acidity</td>
+<td align="right">2.56</td>
+<td align="right">2.25</td>
+<td align="right">0.31</td>
+</tr>
+<tr class="even">
+<td align="left">Dark</td>
+<td align="left">bitterness</td>
+<td align="right">2.92</td>
+<td align="right">2.90</td>
+<td align="right">0.02</td>
+</tr>
+</tbody>
+</table>
+<p>Mismatched respondents generally perceived their “preferred” roast
+less favorably. Among light-roast fans, those who did not choose Coffee
+A rated it as more bitter (mean 2.23 vs. 1.93) and less acidic (3.60
+vs. 3.77) than those who did. In other words, they experienced it as
+less bright and more bitter than a typical light roast. Among
+medium-roast fans, mismatched respondents rated Coffee B as slightly
+more bitter and more acidic. Among dark-roast fans, bitterness ratings
+of Coffee C were nearly identical (2.92 vs. 2.90), but mismatched
+respondents found it more acidic (2.56 vs. 2.25), which runs counter to
+the low-acidity profile typically associated with dark roasts.</p>
+<p>These differences are small on a 1–5 scale, and because ratings and
+choices were made during the same tasting, we cannot tell whether
+perceived bitterness or acidity led to the choice or vice versa. Still,
+the pattern suggests that mismatches partly reflect a gap between what
+respondents expect a given roast to taste like and how they actually
+experience it.</p>
+</div>
+<div id="black-coffee-habit-and-agreement" class="section level3">
+<h3>Black coffee habit and agreement</h3>
+<table>
+<caption>Consistency rate by black-coffee habit</caption>
+<thead>
+<tr class="header">
+<th align="right">Drinks coffee black</th>
+<th align="right">n</th>
+<th align="right">Consistency rate (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">0</td>
+<td align="right">1606</td>
+<td align="right">43.7</td>
+</tr>
+<tr class="even">
+<td align="right">1</td>
+<td align="right">1962</td>
+<td align="right">53.4</td>
+</tr>
+</tbody>
+</table>
+<table>
+<caption>Share of black-coffee drinkers by expertise group</caption>
+<thead>
+<tr class="header">
+<th align="left">Expertise group</th>
+<th align="right">Black-coffee drinkers (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Low</td>
+<td align="right">37.9</td>
+</tr>
+<tr class="even">
+<td align="left">Medium</td>
+<td align="right">54.7</td>
+</tr>
+<tr class="odd">
+<td align="left">High</td>
+<td align="right">65.6</td>
+</tr>
+</tbody>
+</table>
+<p>Respondents who usually drink their coffee black were more consistent
+than those who add milk, sugar, or other ingredients (53.4% vs. 43.7%).
+Black-coffee drinking also rose with expertise, from 37.9% in the
+low-expertise group to 65.6% in the high group. Because the
+blind-tasting coffees were served black, habitual black-coffee drinkers
+may find it easier to recognize their preferred roast. Since this habit
+is associated with both expertise and consistency, part of the
+expertise–consistency association seen above may reflect drinking
+habits. This supports including <code>is_black_coffee</code> as a
+covariate in the regression model.</p>
+</div>
+<div id="summary-of-exploratory-findings" class="section level3">
+<h3>Summary of exploratory findings</h3>
+<p>Only about half of respondents (49.1%) chose the coffee matching
+their stated roast preference in the blind tasting. Consistency was
+highest among light-roast fans (63.7%) and lowest among medium-roast
+fans (34.9%), who chose among Coffees A, B, and C almost evenly;
+dark-roast fans more often chose the medium roast than the dark
+roast.</p>
+<p>Consistency rose with self-reported expertise overall (41.4% to 55.9%
+from the low to the high group), but this trend was driven by
+light-roast fans; among medium- and dark-roast fans, consistency
+declined with expertise. This pattern reflects experts’ strong
+preference for the light roast, both in what they stated and in what
+they chose blind. Mismatched respondents also tended to perceive their
+“preferred” roast less favorably, for example rating Coffee A as more
+bitter, although these differences were small. Finally, habitual
+black-coffee drinkers were more consistent and more common among
+high-expertise respondents.</p>
+<p>These patterns motivate the formal analyses in the next section: we
+test whether stated and blind preferences are associated, and fit a
+logistic regression including an expertise × roast level interaction and
+black-coffee habit to examine the role of expertise after accounting for
+these factors.</p>
 </div>
 </div>
 <div id="statistical-analysis" class="section level2">
@@ -596,14 +1238,19 @@ Consider:
 Document data paths, scripts, software versions,
 and the order needed to reproduce the analysis.
 -->
-<p>The website can be rebuilt from the project root using:</p>
-<pre><code>## R version 4.6.1 (2026-06-24)
-## Platform: aarch64-apple-darwin23
-## Running under: macOS Tahoe 26.6.2
+<p>All data cleaning and exploratory analysis code is contained in this
+report, which reads the raw survey data directly from the TidyTuesday
+repository. Knitting this report also saves the figures used on the
+other website pages to the <code>figures/</code> folder. To rebuild
+everything, first knit this report and then render the website from the
+project root:</p>
+<pre><code>## R version 4.4.2 (2024-10-31)
+## Platform: aarch64-apple-darwin20
+## Running under: macOS Sequoia 15.7.4
 ## 
 ## Matrix products: default
-## BLAS:   /System/Library/Frameworks/Accelerate.framework/Versions/A/Frameworks/vecLib.framework/Versions/A/libBLAS.dylib 
-## LAPACK: /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRlapack.dylib;  LAPACK version 3.12.1
+## BLAS:   /Library/Frameworks/R.framework/Versions/4.4-arm64/Resources/lib/libRblas.0.dylib 
+## LAPACK: /Library/Frameworks/R.framework/Versions/4.4-arm64/Resources/lib/libRlapack.dylib;  LAPACK version 3.12.0
 ## 
 ## locale:
 ## [1] en_US.UTF-8/en_US.UTF-8/en_US.UTF-8/C/en_US.UTF-8/en_US.UTF-8
@@ -615,23 +1262,25 @@ and the order needed to reproduce the analysis.
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-##  [1] janitor_2.2.1   lubridate_1.9.5 forcats_1.0.1   stringr_1.6.0   dplyr_1.2.1    
-##  [6] purrr_1.2.2     tidyr_1.3.2     tibble_3.3.1    ggplot2_4.0.3   tidyverse_2.0.0
-## [11] readr_2.2.0    
+##  [1] lubridate_1.9.4 forcats_1.0.0   stringr_1.5.1   dplyr_1.1.4    
+##  [5] purrr_1.0.4     readr_2.1.5     tidyr_1.3.1     tibble_3.2.1   
+##  [9] ggplot2_4.0.1   tidyverse_2.0.0
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] utf8_1.2.6         sass_0.4.10        generics_0.1.4     stringi_1.8.9     
-##  [5] hms_1.1.4          digest_0.6.39      magrittr_2.0.5     evaluate_1.0.5    
-##  [9] grid_4.6.1         timechange_0.4.0   RColorBrewer_1.1-3 fastmap_1.2.0     
-## [13] jsonlite_2.0.0     scales_1.4.0       jquerylib_0.1.4    cli_3.6.6         
-## [17] rlang_1.3.0        crayon_1.5.3       bit64_4.8.6        withr_3.0.3       
-## [21] cachem_1.1.0       yaml_2.3.12        otel_0.2.0         tools_4.6.1       
-## [25] parallel_4.6.1     tzdb_0.5.0         curl_8.0.0         vctrs_0.7.3       
-## [29] R6_2.6.1           lifecycle_1.0.5    snakecase_0.11.1   bit_4.6.0         
-## [33] vroom_1.7.1        pkgconfig_2.0.3    pillar_1.11.1      bslib_0.12.0      
-## [37] gtable_0.3.6       glue_1.8.1         xfun_0.60          tidyselect_1.2.1  
-## [41] rstudioapi_0.19.0  knitr_1.51         farver_2.1.2       htmltools_0.5.9   
-## [45] rmarkdown_2.32     compiler_4.6.1     S7_0.2.2</code></pre>
+##  [1] sass_0.4.9         generics_0.1.3     lattice_0.22-6     stringi_1.8.4     
+##  [5] hms_1.1.3          digest_0.6.37      magrittr_2.0.3     evaluate_1.0.3    
+##  [9] grid_4.4.2         timechange_0.3.0   RColorBrewer_1.1-3 fastmap_1.2.0     
+## [13] Matrix_1.7-3       jsonlite_1.8.9     mgcv_1.9-1         scales_1.4.0      
+## [17] textshaping_1.0.0  jquerylib_0.1.4    cli_3.6.5          rlang_1.1.5       
+## [21] crayon_1.5.3       bit64_4.6.0-1      splines_4.4.2      withr_3.0.2       
+## [25] cachem_1.1.0       yaml_2.3.10        tools_4.4.2        parallel_4.4.2    
+## [29] tzdb_0.5.0         curl_6.4.0         vctrs_0.6.5        R6_2.5.1          
+## [33] lifecycle_1.0.4    bit_4.5.0.1        vroom_1.6.5        ragg_1.4.0        
+## [37] pkgconfig_2.0.3    pillar_1.10.1      bslib_0.9.0        gtable_0.3.6      
+## [41] glue_1.8.0         systemfonts_1.2.1  xfun_0.52          tidyselect_1.2.1  
+## [45] rstudioapi_0.17.1  knitr_1.49         farver_2.1.2       htmltools_0.5.8.1 
+## [49] nlme_3.1-167       rmarkdown_2.29     labeling_0.4.3     compiler_4.4.2    
+## [53] S7_0.2.1</code></pre>
 </div>
 <div id="references" class="section level2">
 <h2>References</h2>

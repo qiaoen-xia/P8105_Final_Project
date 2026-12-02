@@ -16,6 +16,72 @@ knitr::opts_chunk$set(
 )
 ```
 
+```{=html}
+<dialog id="coffee-intro" class="coffee-intro" aria-label="Coffee video introduction">
+  <video data-src="assets/videos/coffee-intro.mp4" autoplay muted playsinline
+    preload="none" aria-hidden="true"></video>
+  <button type="button" class="coffee-intro-skip" autofocus>Skip intro</button>
+</dialog>
+
+<script>
+(() => {
+  const intro = document.getElementById("coffee-intro");
+  const video = intro.querySelector("video");
+  const skip = intro.querySelector("button");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (reducedMotion.matches || typeof intro.showModal !== "function") return;
+
+  let loadTimer;
+  let fadeTimer;
+  const close = () => {
+    clearTimeout(loadTimer);
+    clearTimeout(fadeTimer);
+    if (intro.open) intro.close();
+    video.pause();
+  };
+  const waitForPlayback = () => {
+    if (!intro.open) return;
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(close, 4000);
+  };
+  const fadeOut = () => {
+    clearTimeout(loadTimer);
+    intro.classList.add("coffee-intro-ending");
+    fadeTimer = setTimeout(close, 350);
+  };
+
+  skip.addEventListener("click", close);
+  intro.addEventListener("cancel", event => {
+    event.preventDefault();
+    close();
+  });
+  intro.addEventListener("transitionend", event => {
+    if (event.target === intro && event.propertyName === "opacity") close();
+  });
+  video.addEventListener("playing", () => clearTimeout(loadTimer));
+  video.addEventListener("waiting", waitForPlayback);
+  video.addEventListener("error", close);
+  video.addEventListener("ended", fadeOut, { once: true });
+  if (typeof reducedMotion.addEventListener === "function") {
+    reducedMotion.addEventListener("change", event => {
+      if (event.matches) close();
+    });
+  }
+
+  try {
+    intro.showModal();
+    waitForPlayback();
+    video.muted = true;
+    video.src = video.dataset.src;
+    const playback = video.play();
+    if (playback) playback.catch(close);
+  } catch (error) {
+    close();
+  }
+})();
+</script>
+```
+
 <div class="hero">
 <p class="hero-question">
 “I always go for a dark roast.”

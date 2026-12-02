@@ -114,6 +114,68 @@ img {
   height: auto;
 }
 
+.coffee-intro {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #120d09;
+  opacity: 1;
+  transition: opacity 300ms ease-out;
+}
+
+.coffee-intro:not([open]) {
+  display: none;
+}
+
+.coffee-intro::backdrop {
+  background: transparent;
+}
+
+.coffee-intro video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.coffee-intro.coffee-intro-ending {
+  opacity: 0;
+}
+
+.coffee-intro-skip {
+  position: absolute;
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  min-height: 44px;
+  padding: 0.5em 1em;
+  border: 1px solid #fff8ed;
+  border-radius: 4px;
+  background: #21170f;
+  color: #fff8ed;
+  font: inherit;
+}
+
+.coffee-intro-skip:hover,
+.coffee-intro-skip:focus {
+  background: #493629;
+  outline: 2px solid #fff8ed;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coffee-intro[open] {
+    display: none;
+  }
+}
+
 @media (max-width: 767px) {
   body {
     font-size: 16px;

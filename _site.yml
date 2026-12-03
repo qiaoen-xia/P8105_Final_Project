@@ -18,7 +18,7 @@ navbar:
       href: coffees.html
     - text: "Preferences & Choices"
       href: preferences.html
-    - text: "Does Expertise Matter?"
+    - text: "What’s Linked to Preference Consistency?"
       href: expertise.html
     - text: "Full Report"
       href: full_report.html

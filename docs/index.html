@@ -257,7 +257,7 @@ $(document).ready(function () {
   <a href="preferences.html">Preferences &amp; Choices</a>
 </li>
 <li>
-  <a href="expertise.html">Does Expertise Matter?</a>
+  <a href="expertise.html">What’s Linked to Preference Consistency?</a>
 </li>
 <li>
   <a href="full_report.html">Full Report</a>
@@ -292,6 +292,21 @@ $(document).ready(function () {
 <dialog id="coffee-intro" class="coffee-intro" aria-label="Coffee video introduction">
   <video data-src="assets/videos/coffee-intro.mp4" autoplay muted playsinline
     preload="none" aria-hidden="true"></video>
+  <div class="coffee-intro-poll" hidden>
+    <p id="coffee-intro-question">Which roast do you usually go for?</p>
+    <div class="coffee-intro-choices" role="group" aria-labelledby="coffee-intro-question">
+      <button type="button" aria-pressed="false"
+        data-finding="Among people who preferred light roast, nearly two-thirds picked the light-roast sample.">Light</button>
+      <button type="button" aria-pressed="false"
+        data-finding="People who preferred medium roast split their choices almost evenly across the three coffees.">Medium</button>
+      <button type="button" aria-pressed="false"
+        data-finding="People who preferred dark roast most often picked the medium-roast sample.">Dark</button>
+    </div>
+    <div class="coffee-intro-reveal" role="status" aria-atomic="true">
+      <p class="coffee-intro-finding"></p>
+      <p class="coffee-intro-invitation" hidden>Let’s see what else we found.</p>
+    </div>
+  </div>
   <button type="button" class="coffee-intro-skip" autofocus>Skip intro</button>
 </dialog>
 
@@ -299,14 +314,21 @@ $(document).ready(function () {
 (() => {
   const intro = document.getElementById("coffee-intro");
   const video = intro.querySelector("video");
-  const skip = intro.querySelector("button");
+  const skip = intro.querySelector(".coffee-intro-skip");
+  const poll = intro.querySelector(".coffee-intro-poll");
+  const choices = intro.querySelectorAll(".coffee-intro-choices button");
+  const finding = intro.querySelector(".coffee-intro-finding");
+  const invitation = intro.querySelector(".coffee-intro-invitation");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (reducedMotion.matches || typeof intro.showModal !== "function") return;
 
   let loadTimer;
+  let pollTimer;
   let fadeTimer;
+  let revealUntil = 0;
   const close = () => {
     clearTimeout(loadTimer);
+    clearTimeout(pollTimer);
     clearTimeout(fadeTimer);
     if (intro.open) intro.close();
     video.pause();
@@ -321,7 +343,20 @@ $(document).ready(function () {
     intro.classList.add("coffee-intro-ending");
     fadeTimer = setTimeout(close, 350);
   };
+  const scheduleHome = delay => {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(fadeOut, delay);
+  };
 
+  choices.forEach(choice => {
+    choice.addEventListener("click", () => {
+      choices.forEach(button => button.setAttribute("aria-pressed", String(button === choice)));
+      finding.textContent = choice.dataset.finding;
+      invitation.hidden = false;
+      revealUntil = Date.now() + 3500;
+      if (video.ended) scheduleHome(3500);
+    });
+  });
   skip.addEventListener("click", close);
   intro.addEventListener("cancel", event => {
     event.preventDefault();
@@ -331,9 +366,18 @@ $(document).ready(function () {
     if (event.target === intro && event.propertyName === "opacity") close();
   });
   video.addEventListener("playing", () => clearTimeout(loadTimer));
+  video.addEventListener("timeupdate", () => {
+    if (intro.open && video.currentTime >= 3) poll.hidden = false;
+  });
   video.addEventListener("waiting", waitForPlayback);
   video.addEventListener("error", close);
-  video.addEventListener("ended", fadeOut, { once: true });
+  video.addEventListener("ended", () => {
+    if (!intro.open) return;
+    clearTimeout(loadTimer);
+    const remaining = revealUntil - Date.now();
+    if (remaining > 0) scheduleHome(remaining);
+    else fadeOut();
+  }, { once: true });
   if (typeof reducedMotion.addEventListener === "function") {
     reducedMotion.addEventListener("change", event => {
       if (event.matches) close();
@@ -377,11 +421,10 @@ expertise higher?</li>
 </div>
 <div id="what-did-we-find" class="section level2">
 <h2>What did we find?</h2>
-<div class="placeholder">
-<p>Add one main result figure here.</p>
-</div>
-<!-- Replace this note with a short summary of verified findings. -->
-<p>Results will be added after completing the analysis.</p>
+<p>In the three-coffee blind tasting, <strong>49.1%</strong> of
+respondents picked the sample that matched their stated roast
+preference. Agreement varied across roast groups, and the relationship
+with self-rated expertise varied too.</p>
 </div>
 <div id="explore-the-story" class="section level2">
 <h2>Explore the story</h2>

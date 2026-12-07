@@ -34,4 +34,3 @@ output:
     toc_float: true
     toc_depth: 2
     number_sections: false
-    code_folding: hide

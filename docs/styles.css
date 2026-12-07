@@ -75,6 +75,51 @@ a:focus {
   font-family: Georgia, serif;
 }
 
+.project-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+
+.project-card {
+  display: block;
+  padding: 18px;
+  border: 1px solid #b79d85;
+  border-radius: 8px;
+  background: #fff8ed;
+}
+
+.project-card strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #59402f;
+  font-family: Georgia, serif;
+  font-size: 1.15em;
+  line-height: 1.35;
+}
+
+.project-card span {
+  color: #352c25;
+}
+
+.project-card:hover,
+.project-card:focus {
+  border-color: #59402f;
+  background: #f6eee3;
+  text-decoration: none;
+}
+
+.project-card:hover strong,
+.project-card:focus strong {
+  text-decoration: underline;
+}
+
+.project-card:focus-visible {
+  outline: 2px solid #59402f;
+  outline-offset: 3px;
+}
+
 .placeholder {
   background-color: #f6f0e7;
   border: 1px dashed #aa947c;

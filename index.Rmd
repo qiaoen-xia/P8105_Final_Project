@@ -133,15 +133,30 @@ knitr::opts_chunk$set(
 <p>It’s an easy choice when the roast is on the menu. But if you tasted three coffees without their labels, would you still pick the one you usually order?</p>
 </div>
 
-We use the Great American Coffee Taste Test survey to compare what people
-say they like with what they choose in a blind tasting.
+We use 4,042 survey submissions from the Great American Coffee Taste Test,
+a four-coffee blind tasting, to explore how what people say they like
+compares with what they choose.
 
 ## Explore the project
 
-- [Meet the Coffees](coffees.html)
-- [Preferences & Choices](preferences.html)
-- [What’s Linked to Preference Consistency?](expertise.html)
-- [Full Report](full_report.html)
+```{=html}
+<div class="project-cards">
+  <a class="project-card" href="coffees.html">
+    <strong>Who joined the tasting?</strong>
+    <span>Meet the four coffees and see how participants brew and drink theirs.</span>
+  </a>
+  <a class="project-card" href="preferences.html">
+    <strong>Did people pick the roast they said they liked?</strong>
+    <span>Compare stated roast preferences with choices in the blind tasting.</span>
+  </a>
+  <a class="project-card" href="expertise.html">
+    <strong>What was linked to a match?</strong>
+    <span>Explore self-rated expertise, black-coffee habits, and sensory ratings.</span>
+  </a>
+</div>
+```
+
+[Read the Full Report](full_report.html)
 
 ## Watch our project overview
 

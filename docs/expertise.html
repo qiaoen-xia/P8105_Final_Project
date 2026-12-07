@@ -1543,6 +1543,58 @@ object-fit: contain;
 .coffee-intro.coffee-intro-ending {
 opacity: 0;
 }
+.coffee-intro-poll {
+position: absolute;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+box-sizing: border-box;
+width: min(28em, calc(100% - 2em));
+max-height: calc(100% - 8em);
+overflow: auto;
+padding: 0.85em 1em;
+border-radius: 8px;
+background: rgba(33, 23, 15, 0.94);
+color: #fff8ed;
+line-height: 1.45;
+text-align: center;
+}
+.coffee-intro-poll p {
+margin: 0;
+}
+#coffee-intro-question {
+font-size: 1.25em;
+font-weight: 700;
+}
+.coffee-intro-choices {
+display: flex;
+justify-content: center;
+flex-wrap: wrap;
+gap: 0.5em;
+margin-top: 0.65em;
+}
+.coffee-intro-choices button {
+min-height: 44px;
+padding: 0.35em 0.75em;
+border: 1px solid #fff8ed;
+border-radius: 4px;
+background: #493629;
+color: #fff8ed;
+font: inherit;
+}
+.coffee-intro-choices button:hover,
+.coffee-intro-choices button[aria-pressed="true"] {
+background: #fff8ed;
+color: #21170f;
+}
+.coffee-intro-choices button:focus-visible {
+outline: 2px solid #fff8ed;
+outline-offset: 2px;
+}
+.coffee-intro-poll .coffee-intro-finding:not(:empty),
+.coffee-intro-poll .coffee-intro-invitation:not([hidden]) {
+margin-top: 0.65em;
+}
 .coffee-intro-skip {
 position: absolute;
 right: calc(1rem + env(safe-area-inset-right, 0px));
@@ -2122,9 +2174,9 @@ model</caption>
 </table>
 <p>The interaction model estimates higher odds of matching at higher
 expertise in the Light group and lower odds in the Medium and Dark
-groups. These are associations with self-rated expertise. Scores 9 and
-10 have relatively few observations and visibly wider observed
-intervals.</p>
+groups. The Dark group’s 95% confidence interval includes an odds ratio
+of 1. These are associations with self-rated expertise. Scores 9 and 10
+have relatively few observations and wider observed intervals.</p>
 </div>
 <div id="adjusted-match-probabilities" class="section level3">
 <h3>Adjusted match probabilities</h3>

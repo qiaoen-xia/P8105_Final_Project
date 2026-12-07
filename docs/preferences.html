@@ -1512,6 +1512,112 @@ img {
 max-width: 100%;
 height: auto;
 }
+.coffee-intro {
+position: fixed;
+inset: 0;
+box-sizing: border-box;
+width: 100%;
+height: 100%;
+max-width: none;
+max-height: none;
+margin: 0;
+padding: 0;
+border: 0;
+overflow: hidden;
+background: #120d09;
+opacity: 1;
+transition: opacity 300ms ease-out;
+}
+.coffee-intro:not([open]) {
+display: none;
+}
+.coffee-intro::backdrop {
+background: transparent;
+}
+.coffee-intro video {
+display: block;
+width: 100%;
+height: 100%;
+object-fit: contain;
+}
+.coffee-intro.coffee-intro-ending {
+opacity: 0;
+}
+.coffee-intro-poll {
+position: absolute;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+box-sizing: border-box;
+width: min(28em, calc(100% - 2em));
+max-height: calc(100% - 8em);
+overflow: auto;
+padding: 0.85em 1em;
+border-radius: 8px;
+background: rgba(33, 23, 15, 0.94);
+color: #fff8ed;
+line-height: 1.45;
+text-align: center;
+}
+.coffee-intro-poll p {
+margin: 0;
+}
+#coffee-intro-question {
+font-size: 1.25em;
+font-weight: 700;
+}
+.coffee-intro-choices {
+display: flex;
+justify-content: center;
+flex-wrap: wrap;
+gap: 0.5em;
+margin-top: 0.65em;
+}
+.coffee-intro-choices button {
+min-height: 44px;
+padding: 0.35em 0.75em;
+border: 1px solid #fff8ed;
+border-radius: 4px;
+background: #493629;
+color: #fff8ed;
+font: inherit;
+}
+.coffee-intro-choices button:hover,
+.coffee-intro-choices button[aria-pressed="true"] {
+background: #fff8ed;
+color: #21170f;
+}
+.coffee-intro-choices button:focus-visible {
+outline: 2px solid #fff8ed;
+outline-offset: 2px;
+}
+.coffee-intro-poll .coffee-intro-finding:not(:empty),
+.coffee-intro-poll .coffee-intro-invitation:not([hidden]) {
+margin-top: 0.65em;
+}
+.coffee-intro-skip {
+position: absolute;
+right: calc(1rem + env(safe-area-inset-right, 0px));
+bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+min-height: 44px;
+padding: 0.5em 1em;
+border: 1px solid #fff8ed;
+border-radius: 4px;
+background: #21170f;
+color: #fff8ed;
+font: inherit;
+}
+.coffee-intro-skip:hover,
+.coffee-intro-skip:focus {
+background: #493629;
+outline: 2px solid #fff8ed;
+outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+.coffee-intro[open] {
+display: none;
+}
+}
 @media (max-width: 767px) {
 body {
 font-size: 16px;
@@ -1519,7 +1625,8 @@ font-size: 16px;
 .hero-question {
 font-size: 21px;
 }
-}</style>
+}
+</style>
 
 
 
@@ -1812,15 +1919,16 @@ Medium, and C represents Dark. The outcome uses the direct favorite
 question, so individual tasting scores and tied ratings play no
 role.</p>
 <p>This analysis uses the supplied
-<code>data/coffee_analytic_sample.csv</code>. The EDA report (pp. 2–3)
-records 4,042 original submissions, 3,744 with a Light, Medium, or Dark
-preference, 3,578 also with a valid A–C choice, and 3,575 after
-excluding three respondents who did not report expertise. The first
-filter removed 298 submissions with other roast labels (Blonde, Nordic,
-French, Italian) or a missing roast response. The next removed 166
-without a valid A–C choice among those remaining. The supplied CSV
-cannot identify those excluded records or separate the 298 by reason.
-All estimates below use the 3,575 supplied submissions.</p>
+<code>data/coffee_analytic_sample.rds</code>. The sample-selection table
+in the Full Report records 4,042 original submissions, 3,744 with a
+Light, Medium, or Dark preference, 3,578 also with a valid A–C choice,
+and 3,575 after excluding three respondents who did not report
+expertise. The first filter removed 298 submissions with other roast
+labels (Blonde, Nordic, French, Italian) or a missing roast response.
+The next removed 166 without a valid A–C choice among those remaining.
+The supplied sample cannot identify those excluded records or separate
+the 298 by reason. All estimates below use the 3,575 supplied
+submissions.</p>
 </div>
 <div id="read-and-validate-the-analysis-data" class="section level2">
 <h2>Read and validate the analysis data</h2>
@@ -1833,7 +1941,7 @@ All estimates below use the 3,575 supplied submissions.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td align="left">Rows in supplied CSV</td>
+<td align="left">Rows in supplied analytic sample</td>
 <td align="right">3575</td>
 </tr>
 <tr class="even">
@@ -1985,12 +2093,12 @@ between stated roast preference and blind choice in the supplied sample.
 The heatmap shows that the pattern varies across roast groups, and the
 match rates show that fewer than half of respondents picked the coffee
 corresponding to their stated preference.</p>
-<p>The survey participants were self-selected. The CSV also excludes
-respondents with missing required answers and respondents who did not
-report expertise. Each roast category is represented by one specific
-sample, so agreement reflects choices among these three coffees and may
-depend on characteristics beyond roast level. These results describe an
-association within this sample.</p>
+<p>The survey participants were self-selected. The analytic sample also
+excludes respondents with missing required answers and respondents who
+did not report expertise. Each roast category is represented by one
+specific sample, so agreement reflects choices among these three coffees
+and may depend on characteristics beyond roast level. These results
+describe an association within this sample.</p>
 </div>
 <div id="coffee-d-comparing-three--and-four-coffee-choices" class="section level2">
 <h2>Coffee D: comparing three- and four-coffee choices</h2>
@@ -2156,7 +2264,8 @@ while Medium and Dark still have one each. The paired differences
 describe agreement under these two survey questions.</p>
 <div class="page-navigation">
 <p><a href="coffees.html">Meet the Coffees</a>
-<a href="expertise.html">What’s Linked to Preference Consistency?</a></p>
+<a href="expertise.html">What’s Linked to Preference
+Consistency?</a></p>
 </div>
 </div>
 

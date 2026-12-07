@@ -2,12 +2,12 @@
 
 Is stated roast preference associated with the favorite coffee chosen in the A–C blind tasting? Coffee A represents Light, B represents Medium, and C represents Dark. The outcome uses the direct favorite question, so individual tasting scores and tied ratings play no role.
 
-This analysis uses the supplied `data/coffee_analytic_sample.csv`. The EDA report (pp. 2–3) records 4,042 original submissions, 3,744 with a Light, Medium, or Dark preference, 3,578 also with a valid A–C choice, and 3,575 after excluding three respondents who did not report expertise. The first filter removed 298 submissions with other roast labels (Blonde, Nordic, French, Italian) or a missing roast response. The next removed 166 without a valid A–C choice among those remaining. The supplied CSV cannot identify those excluded records or separate the 298 by reason. All estimates below use the 3,575 supplied submissions.
+This analysis uses the supplied `data/coffee_analytic_sample.rds`. The sample-selection table in the Full Report records 4,042 original submissions, 3,744 with a Light, Medium, or Dark preference, 3,578 also with a valid A–C choice, and 3,575 after excluding three respondents who did not report expertise. The first filter removed 298 submissions with other roast labels (Blonde, Nordic, French, Italian) or a missing roast response. The next removed 166 without a valid A–C choice among those remaining. The supplied sample cannot identify those excluded records or separate the 298 by reason. All estimates below use the 3,575 supplied submissions.
 
 ## Read and validate the analysis data
 
 ```{r sample-flow}
-knitr::kable(csv_flow)
+knitr::kable(sample_flow)
 ```
 
 ## Stated roast preference and blind choice
@@ -73,5 +73,5 @@ choice_test
 
 The smallest expected count is `r sprintf("%.1f", min(expected_counts))`. The test gives **χ²(`r unname(choice_test$parameter)`) = `r sprintf("%.2f", unname(choice_test$statistic))`, p = `r format.pval(choice_test$p.value, digits = 3, eps = 0)`**. This provides evidence of an association between stated roast preference and blind choice in the supplied sample. The heatmap shows that the pattern varies across roast groups, and the match rates show that fewer than half of respondents picked the coffee corresponding to their stated preference.
 
-The survey participants were self-selected. The CSV also excludes respondents with missing required answers and respondents who did not report expertise. Each roast category is represented by one specific sample, so agreement reflects choices among these three coffees and may depend on characteristics beyond roast level. These results describe an association within this sample.
+The survey participants were self-selected. The analytic sample also excludes respondents with missing required answers and respondents who did not report expertise. Each roast category is represented by one specific sample, so agreement reflects choices among these three coffees and may depend on characteristics beyond roast level. These results describe an association within this sample.
 

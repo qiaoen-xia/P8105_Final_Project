@@ -79,7 +79,7 @@ knitr::kable(data.frame(
 ), digits = 3, caption = "Expertise odds ratios by stated roast from the interaction model")
 ```
 
-The interaction model estimates higher odds of matching at higher expertise in the Light group and lower odds in the Medium and Dark groups. These are associations with self-rated expertise. Scores 9 and 10 have relatively few observations and visibly wider observed intervals.
+The interaction model estimates higher odds of matching at higher expertise in the Light group and lower odds in the Medium and Dark groups. The Dark group’s 95% confidence interval includes an odds ratio of 1. These are associations with self-rated expertise. Scores 9 and 10 have relatively few observations and wider observed intervals.
 
 ### Adjusted match probabilities
 

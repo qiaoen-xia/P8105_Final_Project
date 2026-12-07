@@ -45,6 +45,9 @@ The survey includes three preference questions:
 Our primary analysis uses A–C, with one sample representing each roast
 level. A supplementary analysis examines what changes when D is included.
 
+Before looking at the blind choices, here is a closer look at who answered
+the survey and how coffee fits into their daily lives.
+
 ```{r child='analysis/meet_the_coffees_eda.Rmd'}
 ```
 

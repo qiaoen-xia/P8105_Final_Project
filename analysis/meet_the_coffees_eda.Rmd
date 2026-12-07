@@ -1,0 +1,280 @@
+```{r meet-survey-data, include=FALSE}
+library(tidyverse)
+
+survey <- read_csv(
+  params$raw_data,
+  col_types = cols_only(
+    submission_id = col_character(),
+    age = col_character(),
+    education_level = col_character(),
+    wfh = col_character(),
+    cups = col_character(),
+    where_drink = col_character(),
+    brew = col_character(),
+    favorite = col_character(),
+    why_drink = col_character(),
+    total_spend = col_character(),
+    most_willing = col_character(),
+    strength = col_character(),
+    caffeine = col_character(),
+    style = col_character(),
+    roast_level = col_character()
+  )
+)
+stopifnot(nrow(problems(survey)) == 0, !anyNA(survey$submission_id),
+          anyDuplicated(survey$submission_id) == 0)
+
+format_n <- function(x) format(x, big.mark = ",", trim = TRUE)
+format_share <- scales::label_percent(accuracy = 0.1)
+
+split_selections <- function(answers) {
+  # Preserve commas inside parenthesized examples.
+  answers %>%
+    separate_longer_delim(answer, delim = regex(",\\s*(?![^()]*\\))")) %>%
+    mutate(answer = str_trim(answer)) %>%
+    distinct(submission_id, answer)
+}
+
+summarize_answers <- function(field, multiple = FALSE) {
+  answers <- survey %>%
+    transmute(submission_id, answer = {{ field }}) %>%
+    filter(!is.na(answer))
+  denominator <- nrow(answers)
+
+  if (multiple) {
+    answers <- split_selections(answers)
+  }
+
+  answers %>%
+    count(answer, sort = TRUE) %>%
+    mutate(share = n / denominator, denominator = denominator)
+}
+
+answer_chart <- function(counts, order = NULL) {
+  counts <- counts %>%
+    mutate(label = if (is.null(order)) fct_reorder(answer, share) else
+      factor(answer, levels = rev(order)))
+
+  ggplot(counts, aes(share, label)) +
+    geom_col(fill = "#865a3d", width = 0.7) +
+    geom_text(aes(label = format_share(share)), hjust = -0.15, size = 3.5) +
+    scale_x_continuous(labels = scales::label_percent(),
+                       expand = expansion(mult = c(0, 0.18))) +
+    labs(x = "Share of respondents", y = NULL, caption = paste(
+      "Respondents who answered:", format_n(unique(counts$denominator))
+    )) +
+    theme_minimal(base_size = 12) +
+    theme(panel.grid.major.y = element_blank())
+}
+
+share_for <- function(counts, value) {
+  sum(counts$share[counts$answer %in% value])
+}
+```
+
+## Who took part?
+
+The survey contains **`r format_n(nrow(survey))` submissions** from people
+who chose to take part in the tasting. Each chart uses the original
+survey responses and shows how many people answered its question.
+
+### Age of participants
+
+```{r meet-age, fig.height=3.4, fig.alt="Age distribution. Ages 25–34 form the largest group."}
+age_counts <- summarize_answers(age)
+answer_chart(age_counts, c("<18 years old", "18-24 years old", "25-34 years old",
+                          "35-44 years old", "45-54 years old", "55-64 years old",
+                          ">65 years old"))
+```
+
+Nearly half of respondents who reported their age were **25–34**
+(`r format_share(share_for(age_counts, "25-34 years old"))`). This age profile
+describes the tasting participants who answered.
+
+### Education
+
+```{r meet-education, fig.height=3.3, fig.alt="Education levels. A bachelor's degree is the most frequent response."}
+education_counts <- summarize_answers(education_level)
+answer_chart(education_counts)
+```
+
+A **bachelor’s degree** was the most common education level
+(`r format_share(share_for(education_counts, "Bachelor's degree"))`).
+
+### Where do participants usually work?
+
+```{r meet-work-location, fig.height=2.7, fig.alt="Work location. Primarily working from home was the most frequent response."}
+work_counts <- summarize_answers(wfh) %>%
+  mutate(answer = recode(answer,
+    "I primarily work from home" = "Mostly from home",
+    "I primarily work in person" = "Mostly in person",
+    "I do a mix of both" = "A mix of both"
+  ))
+answer_chart(work_counts)
+```
+
+**`r format_share(share_for(work_counts, "Mostly from home"))`** of people
+who answered said they primarily worked from home.
+
+## Everyday coffee habits
+
+### How many cups do respondents drink?
+
+```{r meet-cups, fig.height=3.2, fig.alt="Daily cups of coffee. Two cups is the most common answer."}
+cup_counts <- summarize_answers(cups)
+answer_chart(cup_counts, c("Less than 1", "1", "2", "3", "4", "More than 4"))
+```
+
+**One or two cups a day** accounted for
+`r format_share(share_for(cup_counts, c("1", "2")))` of answers.
+
+### Where do they drink coffee?
+
+```{r meet-locations, fig.height=3.4, fig.alt="Coffee locations. Home is the most commonly selected location."}
+location_counts <- summarize_answers(where_drink, multiple = TRUE)
+answer_chart(location_counts)
+```
+
+**Home** was selected by
+`r format_share(share_for(location_counts, "At home"))` of those who answered.
+Respondents could select multiple locations.
+
+### How do they brew coffee at home?
+
+```{r meet-brewing-methods, fig.height=4.7, fig.alt="Brewing methods. Pour over and espresso lead."}
+brew_counts <- summarize_answers(brew, multiple = TRUE) %>%
+  mutate(answer = str_remove(answer, " \\(e\\.g\\..*\\)$"))
+answer_chart(brew_counts)
+```
+
+**Pour over** (`r format_share(share_for(brew_counts, "Pour over"))`) led
+**espresso** (`r format_share(share_for(brew_counts, "Espresso"))`).
+People could select multiple methods, so percentages can add up to more than 100%.
+
+### Do pour-over and espresso drinkers use both methods?
+
+```{r meet-brewing-overlap, fig.height=2.7, fig.alt="Brewing overlap. Pour-over users also reported espresso, and espresso users also reported pour over."}
+brew_overlap <- survey %>%
+  select(submission_id, answer = brew) %>%
+  filter(!is.na(answer)) %>%
+  split_selections() %>%
+  group_by(submission_id) %>%
+  summarise(pour_over = any(answer == "Pour over"),
+            espresso = any(answer == "Espresso"), .groups = "drop")
+
+overlap_rates <- tibble(
+  group = c("Pour-over users who also make espresso",
+            "Espresso users who also make pour over"),
+  denominator = c(sum(brew_overlap$pour_over), sum(brew_overlap$espresso)),
+  share = sum(brew_overlap$pour_over & brew_overlap$espresso) / denominator
+) %>%
+  mutate(label = paste0(group, "\n(n = ", format_n(denominator), ")"))
+
+ggplot(overlap_rates, aes(share, fct_rev(fct_inorder(label)))) +
+  geom_col(fill = "#865a3d", width = 0.6) +
+  geom_text(aes(label = format_share(share)), hjust = -0.15, size = 3.5) +
+  scale_x_continuous(labels = scales::label_percent(),
+                     expand = expansion(mult = c(0, 0.18))) +
+  labs(x = "Share within each brewing group", y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+The same people who reported both methods are counted in each bar. The
+percentages differ because the two brewing groups are different sizes.
+
+### Why do they drink coffee?
+
+```{r meet-reasons, fig.height=3.5, fig.alt="Reasons for drinking coffee. Taste is the most commonly selected reason."}
+reason_counts <- summarize_answers(why_drink, multiple = TRUE)
+answer_chart(reason_counts)
+```
+
+**Taste** was selected by
+`r format_share(share_for(reason_counts, "It tastes good"))` of respondents
+who answered. People could select multiple reasons.
+
+### How much do they spend?
+
+```{r meet-spending, fig.height=3.3, fig.alt="Monthly coffee spending. The 20 to 40 dollar bracket is most common."}
+spend_counts <- summarize_answers(total_spend)
+answer_chart(spend_counts, c("<$20", "$20-$40", "$40-$60", "$60-$80",
+                            "$80-$100", ">$100"))
+```
+
+The most common monthly spending bracket was **$20–$40**
+(`r format_share(share_for(spend_counts, "$20-$40"))`).
+
+### What would they pay for one cup?
+
+```{r meet-willingness-to-pay, fig.height=3.8, fig.alt="Maximum willingness to pay for a cup of coffee. The 8 to 10 dollar bracket was the most frequent response."}
+price_counts <- summarize_answers(most_willing)
+answer_chart(price_counts, c("Less than $2", "$2-$4", "$4-$6", "$6-$8",
+                            "$8-$10", "$10-$15", "$15-$20", "More than $20"))
+```
+
+**$8–$10** was the most common answer to what respondents would be willing
+to pay at most for a cup (`r format_share(share_for(price_counts, "$8-$10"))`).
+
+## What do they usually like?
+
+### Favorite coffee drinks
+
+```{r meet-favorite-drinks, fig.height=5, fig.alt="Favorite coffee drinks. Pour over ranks first and latte second."}
+favorite_counts <- summarize_answers(favorite) %>%
+  mutate(answer = recode(answer, "Pourover" = "Pour over",
+                         "Blended drink (e.g. Frappuccino)" = "Blended drink"))
+answer_chart(favorite_counts)
+```
+
+**Pour over** was the most common favorite drink
+(`r format_share(share_for(favorite_counts, "Pour over"))`), followed by
+**latte** (`r format_share(share_for(favorite_counts, "Latte"))`).
+
+### How strong do they like it?
+
+```{r meet-strength, fig.height=3, fig.alt="Preferred coffee strength. Somewhat strong was the most frequent response."}
+strength_counts <- summarize_answers(strength)
+answer_chart(strength_counts, c("Weak", "Somewhat light", "Medium",
+                               "Somewhat strong", "Very strong"))
+```
+
+`r format_share(share_for(strength_counts, c("Somewhat strong", "Very strong")))`
+preferred coffee that was **somewhat or very strong**.
+
+### How much caffeine do they prefer?
+
+```{r meet-caffeine, fig.height=2.6, fig.alt="Caffeine preference. Full caffeine was the most frequent response."}
+caffeine_counts <- summarize_answers(caffeine)
+answer_chart(caffeine_counts, c("Full caffeine", "Half caff", "Decaf"))
+```
+
+**Full caffeine** was the choice of
+`r format_share(share_for(caffeine_counts, "Full caffeine"))` of those who answered.
+
+### Which words describe their usual taste?
+
+```{r meet-flavor-style, fig.height=5, fig.alt="Self-described coffee taste. Fruity was most common, followed by chocolatey and full bodied."}
+style_counts <- summarize_answers(style) %>%
+  mutate(answer = recode(answer, "Caramalized" = "Caramelized"))
+answer_chart(style_counts)
+```
+
+**Fruity** was the most common description
+(`r format_share(share_for(style_counts, "Fruity"))`), followed by chocolatey.
+Respondents gave these descriptions before the tasting.
+
+### Stated roast preferences
+
+```{r meet-roast-preferences, fig.height=3.6, fig.alt="Stated roast preferences. Light and medium are the most common choices."}
+roast_counts <- summarize_answers(roast_level)
+answer_chart(roast_counts)
+```
+
+**Light and medium** together accounted for
+`r format_share(share_for(roast_counts, c("Light", "Medium")))` of answers.
+On the next page, we look at what respondents picked when they tasted the
+coffees blind.
+
+The survey topics were inspired by
+[Robert McKeon Aloe’s breakdown of the taste test](https://rmckeon.medium.com/great-american-coffee-taste-test-breakdown-7f3fdcc3c41d).

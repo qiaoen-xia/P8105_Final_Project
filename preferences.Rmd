@@ -21,5 +21,5 @@ knitr::opts_knit$set(root.dir = getwd())
 
 <div class="page-navigation">
 <a href="coffees.html">Meet the Coffees</a>
-<a href="expertise.html">Does Expertise Matter?</a>
+<a href="expertise.html">What’s Linked to Preference Consistency?</a>
 </div>

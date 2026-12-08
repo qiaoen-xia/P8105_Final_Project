@@ -175,6 +175,8 @@ versus **49.1%** with three. The four-coffee choice included two light roasts.
 
 [Read the Full Report](full_report.html)
 
+[View the project on GitHub](https://github.com/qiaoen-xia/P8105_Final_Project)
+
 ## Watch our project overview
 
 ## Our team

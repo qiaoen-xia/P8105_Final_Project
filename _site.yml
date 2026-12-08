@@ -22,9 +22,6 @@ navbar:
       href: expertise.html
     - text: "Full Report"
       href: full_report.html
-  right:
-    - text: "GitHub"
-      href: https://github.com/qiaoen-xia/P8105_Final_Project
 
 output:
   html_document:

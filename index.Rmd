@@ -166,3 +166,28 @@ compares with what they choose.
 ## Watch our project overview
 
 ## Our team
+
+```{=html}
+<ul class="team-list">
+  <li class="team-member">
+    <img class="team-avatar" src="assets/images/Qiaoen_Xia.jpg" alt="" loading="lazy">
+    <strong>Qiaoen Xia</strong>
+    <span>qx2277</span>
+  </li>
+  <li class="team-member">
+    <img class="team-avatar" src="assets/images/Yiran_Jin.jpg" alt="" loading="lazy">
+    <strong>Yiran Jin</strong>
+    <span>yj2991</span>
+  </li>
+  <li class="team-member">
+    <span class="team-avatar team-initials" aria-hidden="true">XQ</span>
+    <strong>Xiaohan Qiang</strong>
+    <span>xq2270</span>
+  </li>
+  <li class="team-member">
+    <span class="team-avatar team-initials" aria-hidden="true">XT</span>
+    <strong>Xuening Tang</strong>
+    <span>xt2340</span>
+  </li>
+</ul>
+```

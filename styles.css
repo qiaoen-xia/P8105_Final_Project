@@ -130,6 +130,40 @@ a:focus {
   outline-offset: 3px;
 }
 
+.team-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 24px 16px;
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.team-member .team-avatar {
+  display: block;
+  width: 112px;
+  height: 112px;
+  max-width: none;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.team-member .team-initials {
+  display: grid;
+  place-items: center;
+  background: #f6eee3;
+  color: #59402f;
+  font: 700 1.4em Georgia, serif;
+}
+
 .placeholder {
   background-color: #f6f0e7;
   border: 1px dashed #aa947c;

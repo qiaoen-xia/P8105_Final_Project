@@ -19,18 +19,20 @@ knitr::opts_chunk$set(
 library(tidyverse)
 ```
 
-**Team members:** Add all names and UNIs.
+**Team members:** Qiaoen Xia (qx2277), Yiran Jin (yj2991), Xiaohan Qiang
+(xq2270), and Xuening Tang (xt2340).
 
 ## Motivation
 
-<!--
-Explain the everyday question:
-Do we know what coffee we like?
+“I’ll have a dark roast.” It’s an easy choice when the roast is on the
+menu. If you tasted three cups without knowing their roast levels, would
+you still pick the one you usually order?
 
-Introduce agreement between stated roast preference
-and blind-tasting choice, followed by the expertise question.
--->
-
+The Great American Coffee Taste Test gave us a way to explore that question.
+Participants stated their usual roast preference and chose their favorite
+samples in a blind tasting. We compared what they said they liked with
+what they chose and examined whether the agreement varied with self-rated
+coffee expertise.
 
 ## Related work
 

@@ -34,3 +34,5 @@ output:
     toc_float: true
     toc_depth: 2
     number_sections: false
+    includes:
+      after_body: _toc_scroll.html

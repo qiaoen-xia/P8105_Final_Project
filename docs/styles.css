@@ -64,6 +64,16 @@ a:focus {
   border-color: #69513d;
 }
 
+.tocify .tocify-item > a {
+  display: block;
+  color: inherit;
+}
+
+.tocify .tocify-item > a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
 .hero {
   padding: 25px 0;
   margin-bottom: 30px;

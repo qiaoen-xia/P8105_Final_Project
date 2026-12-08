@@ -1,5 +1,8 @@
 ---
 title: "Full Report"
+output:
+  html_document:
+    code_folding: hide
 params:
   raw_data: "https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2024/2024-05-14/coffee_survey.csv"
 ---
@@ -263,20 +266,48 @@ coffee_survey %>%
 
 The expertise regression additionally requires a valid daily cups response.
 The Coffee D comparison requires a valid four-coffee choice. The statistical
-analysis below reports the denominator for each comparison.
+sections below report the denominator for each comparison.
 
 ## Exploratory analysis
 
-### Brewing habits and stated preferences
+```{r agreement-sample}
+coffee <- coffee_survey
+rating_columns <- paste0("coffee_", letters[1:4], "_personal_preference")
+required <- c("submission_id", "roast_level", "prefer_abc",
+              "expertise", "cups", "prefer_overall", rating_columns)
+stopifnot(
+  all(required %in% names(coffee)),
+  !anyNA(coffee$submission_id),
+  anyDuplicated(coffee$submission_id) == 0
+)
 
-<!-- Insert final plots and interpretations. -->
+roast_by_choice <- c("Coffee A" = "Light", "Coffee B" = "Medium", "Coffee C" = "Dark")
+roasts <- unname(roast_by_choice)
+choices <- names(roast_by_choice)
 
-### Ratings across coffees A–D
+valid_roast <- coffee$roast_level %in% roasts
+valid_choice <- coffee$prefer_abc %in% choices
+eligible <- valid_roast & valid_choice
 
-The [Coffee D comparison](#coffee-d-comparing-three--and-four-coffee-choices)
-includes the personal-preference rating distributions for all four samples.
+coffee$match <- rep(NA_integer_, nrow(coffee))
+coffee$match[eligible] <- as.integer(
+  coffee$roast_level[eligible] ==
+    unname(roast_by_choice[coffee$prefer_abc[eligible]])
+)
 
-### Agreement across roast preferences
+if ("is_consistent" %in% names(coffee)) {
+  stopifnot(identical(coffee$match[eligible], as.integer(coffee$is_consistent[eligible])))
+}
+
+analysis_data <- coffee[eligible, ]
+analysis_data$roast_level <- factor(analysis_data$roast_level, levels = roasts)
+analysis_data$prefer_abc <- factor(analysis_data$prefer_abc, levels = choices)
+
+z <- qnorm(0.975)
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+```
+
+### Stated roast and blind-choice distributions
 
 ```{r roast-distribution}
 coffee_survey %>%
@@ -294,60 +325,67 @@ coffee_survey %>%
                caption = "Blind-tasting choice among Coffees A–C")
 ```
 
-The analytic sample is dominated by respondents who prefer light roasts
-(47.6%), while only 10.9% prefer dark roasts. Overall, only 49.1% of
-respondents chose the coffee matching their stated roast preference in the
-blind tasting.
+### Stated roast preference and blind choice
 
-```{r rq1-crosstab}
-coffee_survey %>%
-  count(roast_level, prefer_abc) %>%
-  pivot_wider(names_from = prefer_abc, values_from = n) %>%
-  knitr::kable(col.names = c("Stated roast preference",
-                             "Coffee A (light)", "Coffee B (medium)",
-                             "Coffee C (dark)"),
-               caption = paste("Blind-tasting choice by stated roast",
-                               "preference (counts; matching choices are",
-                               "Light–A, Medium–B, Dark–C)"))
+Each heatmap row uses the number of respondents with that stated roast preference as its denominator. Each cell displays the percentage and count. Outlined cells mark matches.
+
+```{r heatmap}
+choice_counts <- with(analysis_data, table(roast_level, prefer_abc))
+stopifnot(all(rowSums(choice_counts) > 0), all(colSums(choice_counts) > 0))
+
+heatmap_data <- as.data.frame(choice_counts, responseName = "count")
+heatmap_data$row_share <- as.vector(prop.table(choice_counts, margin = 1))
+heatmap_data$diagonal <- as.character(heatmap_data$roast_level) ==
+  unname(roast_by_choice[as.character(heatmap_data$prefer_abc)])
+heatmap_data$label <- sprintf("%.1f%%\n(n = %s)", 100 * heatmap_data$row_share,
+                              format(heatmap_data$count, big.mark = ",", trim = TRUE))
+
+ggplot(heatmap_data, aes(prefer_abc, roast_level)) +
+  geom_tile(aes(fill = row_share), colour = "white", linewidth = 0.9) +
+  geom_tile(data = subset(heatmap_data, diagonal), fill = NA,
+            colour = "#382617", linewidth = 1) +
+  geom_text(aes(label = label), colour = "#21170f", lineheight = 0.95) +
+  scale_x_discrete(labels = paste(choices, roasts, sep = "\n")) +
+  scale_y_discrete(limits = rev(roasts)) +
+  scale_fill_gradient(low = "#fff8ed", high = "#ce9865", limits = c(0, 1),
+                      labels = scales::label_percent()) +
+  labs(x = "Favorite among A–C", y = "Stated roast preference", fill = "Row share") +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank())
 ```
 
-```{r rq1-plot, fig.width = 7, fig.height = 5}
-p_rq1 <- coffee_survey %>%
-  ggplot(aes(x = roast_level, fill = prefer_abc)) +
-  geom_bar(position = "fill") +
-  scale_y_continuous(labels = scales::percent) +
-  labs(
-    title = "Blind-tasting choice by stated roast preference",
-    subtitle = "Coffee A = light, Coffee B = medium, Coffee C = dark roast",
-    x = "Stated roast preference", y = "Proportion of respondents",
-    fill = "Blind-tasting choice"
-  ) +
-  theme_minimal()
+### How often did choices match?
 
-p_rq1
+```{r match-rates}
+groups <- c(list(Overall = analysis_data$match),
+            split(analysis_data$match, analysis_data$roast_level))
+match_rates <- data.frame(
+  Group = names(groups),
+  Matched = vapply(groups, sum, numeric(1)),
+  Total = lengths(groups),
+  row.names = NULL
+)
+match_rates$Rate <- match_rates$Matched / match_rates$Total
+knitr::kable(transform(match_rates, Rate = sprintf("%.1f%%", 100 * Rate)))
 ```
 
-```{r rq1-table}
-coffee_survey %>%
-  group_by(roast_level) %>%
-  summarise(
-    n = n(),
-    n_consistent = sum(is_consistent),
-    consistency_rate = round(mean(is_consistent) * 100, 1)
-  ) %>%
-  knitr::kable(col.names = c("Stated roast preference", "n",
-                             "n consistent", "Consistency rate (%)"),
-               caption = "Consistency rate by stated roast preference")
+Overall, **`r sprintf("%.1f%%", 100 * match_rates$Rate[1])`** matched their stated roast preference. The Light group matched most frequently (`r sprintf("%.1f%%", 100 * match_rates$Rate[2])`), followed by Dark (`r sprintf("%.1f%%", 100 * match_rates$Rate[4])`) and Medium (`r sprintf("%.1f%%", 100 * match_rates$Rate[3])`). Among respondents who stated Dark, Coffee B was the most common choice. The Medium group's choices were spread across all three coffees. Coffee A was the most popular choice overall, which matters when interpreting raw agreement percentages.
+
+### Pearson chi-square test of independence
+
+Under independence, the distribution of A–C choices would be the same across stated roast groups. We check expected cell counts before using the asymptotic Pearson test.
+
+```{r chi-square}
+expected_counts <- outer(rowSums(choice_counts), colSums(choice_counts)) / sum(choice_counts)
+dimnames(expected_counts) <- dimnames(choice_counts)
+knitr::kable(expected_counts, digits = 1, caption = "Expected counts under independence")
+
+stopifnot(all(expected_counts >= 5))
+choice_test <- chisq.test(choice_counts, correct = FALSE)
+choice_test
 ```
 
-Consistency varied substantially across stated roast groups. Light-roast fans
-were the most consistent: 63.7% chose Coffee A. In contrast, medium-roast fans
-chose Coffees A, B, and C in nearly equal proportions, so their consistency
-rate (34.9%) was barely above the 33% that would be expected if respondents had
-chosen among the three coffees at random. Among dark-roast fans, more
-respondents chose the medium roast (Coffee B, ~45%) than the dark roast
-(Coffee C, 39.6%). Note that Coffee A was the most popular choice overall
-(44.3%), which partly explains the high consistency in the light-roast group.
+The smallest expected count is `r sprintf("%.1f", min(expected_counts))`. The test gives **χ²(`r unname(choice_test$parameter)`) = `r sprintf("%.2f", unname(choice_test$statistic))`, p = `r format.pval(choice_test$p.value, digits = 3, eps = 0)`**. This provides evidence of an association between stated roast preference and blind choice in the analytic sample.
 
 ### Expertise and observed agreement
 
@@ -378,53 +416,6 @@ coffee_survey %>%
                caption = "Consistency rate by expertise group")
 ```
 
-```{r rq2-plot, fig.width = 7, fig.height = 5}
-# Observed consistency rate at each expertise score
-rate_by_expertise <- coffee_survey %>%
-  group_by(expertise) %>%
-  summarise(rate = mean(is_consistent), n = n())
-
-p_rq2 <- ggplot(coffee_survey, aes(x = expertise, y = is_consistent)) +
-  geom_smooth(
-    method = "glm", method.args = list(family = "binomial"),
-    formula = y ~ x
-  ) +
-  geom_point(data = rate_by_expertise, aes(y = rate, size = n)) +
-  scale_x_continuous(breaks = 1:10) +
-  scale_y_continuous(labels = scales::percent) +
-  labs(
-    title = "Preference consistency by self-reported expertise",
-    subtitle = paste(
-      "Points: observed rate at each score (size = n)",
-      "Line: logistic fit with 95% confidence band",
-      sep = "\n"
-    ),
-    x = "Expertise (1-10)", y = "Consistency rate", size = "n"
-  ) +
-  theme_minimal()
-
-p_rq2
-```
-
-```{r rq2-by-roast, fig.width = 9, fig.height = 4}
-p_rq2_by_roast <- ggplot(coffee_survey,
-                         aes(x = expertise, y = is_consistent)) +
-  geom_smooth(
-    method = "glm", method.args = list(family = "binomial"),
-    formula = y ~ x
-  ) +
-  facet_wrap(~ roast_level) +
-  scale_x_continuous(breaks = seq(1, 10, 3)) +
-  scale_y_continuous(labels = scales::percent) +
-  labs(
-    title = "Consistency by expertise, within each stated roast group",
-    x = "Expertise (1-10)", y = "Consistency rate"
-  ) +
-  theme_minimal()
-
-p_rq2_by_roast
-```
-
 ```{r rq2-roast-by-expertise}
 coffee_survey %>%
   count(expertise_group, roast_level) %>%
@@ -449,33 +440,41 @@ coffee_survey %>%
                                "group (row %)"))
 ```
 
-Overall, consistency increased with self-reported expertise: 41.4% in the
-low-expertise group, 46.8% in the medium group, and 55.9% in the high group.
-The logistic fit suggests an increase from roughly 36% at an expertise score
-of 1 to about 61% at a score of 10. Observed rates at the extremes (scores 1,
-9, and 10) are based on few respondents and should be interpreted with
-caution.
+The proportion stating a Light preference was higher in the high-expertise
+group (61.2%) than in the low-expertise group (29.5%). Coffee A was also a
+more common choice in the high-expertise group (55.1% versus 29.8%).
 
-However, this overall trend masks opposite patterns across stated roast
-groups. Among light-roast fans, consistency rose steeply with expertise (from
-roughly 35% to 80%), whereas among medium- and dark-roast fans it declined as
-expertise increased.
+#### Observed matching rates by expertise score
 
-Two patterns explain this. First, higher-expertise respondents were much more
-likely to state a light-roast preference (29.5% in the low group vs. 61.2% in
-the high group). Second, they were also much more likely to choose Coffee A,
-the light roast, in the blind tasting (29.8% vs. 55.1%), regardless of their
-stated preference. Low-expertise respondents, by contrast, chose among the
-three coffees almost evenly, close to what random choice would produce. As a
-result, high-expertise light-roast fans were highly consistent, while
-high-expertise medium- and dark-roast fans often chose the light roast
-instead.
+This table uses the sample available for the regression below and shows
+observed rates with Wilson 95% confidence intervals.
 
-Taken together, the positive association between expertise and consistency
-appears to reflect experts' shared preference for light roasts rather than a
-general improvement in knowing one's own taste. Because the effect of
-expertise differs by stated roast preference, we include an expertise × roast
-level interaction in the regression model.
+```{r expertise-observed}
+cup_levels <- c("Less than 1", "1", "2", "3", "4", "More than 4")
+valid_expertise <- analysis_data$expertise %in% 1:10
+valid_cups <- analysis_data$cups %in% cup_levels
+model_data <- analysis_data[valid_expertise & valid_cups, ]
+model_data$cups <- factor(model_data$cups, levels = cup_levels)
+
+model_sample_flow <- data.frame(
+  Step = c("Eligible A–C sample", "Excluded: missing or invalid expertise",
+           "Excluded: missing or invalid cups after expertise filter", "Model sample"),
+  N = c(nrow(analysis_data), sum(!valid_expertise),
+        sum(valid_expertise & !valid_cups), nrow(model_data))
+)
+
+observed <- aggregate(
+  cbind(matched = match, n = 1L) ~ expertise, data = model_data, FUN = sum
+)
+observed$rate <- observed$matched / observed$n
+denominator <- 1 + z^2 / observed$n
+center <- (observed$rate + z^2 / (2 * observed$n)) / denominator
+half_width <- z * sqrt(observed$rate * (1 - observed$rate) / observed$n +
+                        z^2 / (4 * observed$n^2)) / denominator
+observed$lower <- center - half_width
+observed$upper <- center + half_width
+knitr::kable(transform(observed, rate = pct(rate), lower = pct(lower), upper = pct(upper)))
+```
 
 ### Sensory ratings of the stated-preference coffee
 
@@ -601,249 +600,6 @@ to recognize their preferred roast. Since this habit is associated with both
 expertise and consistency, part of the expertise–consistency association seen
 above may reflect drinking habits. Black-coffee habit is a potential covariate for future sensitivity analyses.
 
-### Summary of exploratory findings
-
-Only about half of respondents (49.1%) chose the coffee matching their stated
-roast preference in the blind tasting. Consistency was highest among
-light-roast fans (63.7%) and lowest among medium-roast fans (34.9%), who chose
-among Coffees A, B, and C almost evenly; dark-roast fans more often chose the
-medium roast than the dark roast.
-
-Consistency rose with self-reported expertise overall (41.4% to 55.9% from the
-low to the high group), but this trend was driven by light-roast fans; among
-medium- and dark-roast fans, consistency declined with expertise. This pattern
-reflects experts' strong preference for the light roast, both in what they
-stated and in what they chose blind. Mismatched respondents also tended to
-perceive their "preferred" roast less favorably, for example rating Coffee A
-as more bitter, although these differences were small. Finally, habitual
-black-coffee drinkers were more consistent and more common among
-high-expertise respondents.
-
-These patterns motivate the formal tests below. The initial expertise model
-adjusts for stated roast and daily cups. An interaction model examines
-whether the relationship with expertise differs across stated roast groups.
-
-## Statistical analysis
-
-```{r statistical-sample}
-coffee <- coffee_survey
-rating_columns <- paste0("coffee_", letters[1:4], "_personal_preference")
-required <- c("submission_id", "roast_level", "prefer_abc",
-              "expertise", "cups", "prefer_overall", rating_columns)
-stopifnot(
-  all(required %in% names(coffee)),
-  !anyNA(coffee$submission_id),
-  anyDuplicated(coffee$submission_id) == 0
-)
-
-roast_by_choice <- c("Coffee A" = "Light", "Coffee B" = "Medium", "Coffee C" = "Dark")
-roasts <- unname(roast_by_choice)
-choices <- names(roast_by_choice)
-
-valid_roast <- coffee$roast_level %in% roasts
-valid_choice <- coffee$prefer_abc %in% choices
-eligible <- valid_roast & valid_choice
-
-coffee$match <- rep(NA_integer_, nrow(coffee))
-coffee$match[eligible] <- as.integer(
-  coffee$roast_level[eligible] ==
-    unname(roast_by_choice[coffee$prefer_abc[eligible]])
-)
-
-if ("is_consistent" %in% names(coffee)) {
-  stopifnot(identical(coffee$match[eligible], as.integer(coffee$is_consistent[eligible])))
-}
-
-analysis_data <- coffee[eligible, ]
-analysis_data$roast_level <- factor(analysis_data$roast_level, levels = roasts)
-analysis_data$prefer_abc <- factor(analysis_data$prefer_abc, levels = choices)
-
-z <- qnorm(0.975)
-pct <- function(x) sprintf("%.1f%%", 100 * x)
-```
-
-### Stated roast preference and blind choice
-
-Each heatmap row uses the number of respondents with that stated roast preference as its denominator. Each cell displays the percentage and count. Outlined cells mark matches.
-
-```{r heatmap}
-choice_counts <- with(analysis_data, table(roast_level, prefer_abc))
-stopifnot(all(rowSums(choice_counts) > 0), all(colSums(choice_counts) > 0))
-knitr::kable(choice_counts, caption = "Respondent counts by stated roast and A–C choice")
-
-heatmap_data <- as.data.frame(choice_counts, responseName = "count")
-heatmap_data$row_share <- as.vector(prop.table(choice_counts, margin = 1))
-heatmap_data$diagonal <- as.character(heatmap_data$roast_level) ==
-  unname(roast_by_choice[as.character(heatmap_data$prefer_abc)])
-heatmap_data$label <- sprintf("%.1f%%\n(n = %s)", 100 * heatmap_data$row_share,
-                              format(heatmap_data$count, big.mark = ",", trim = TRUE))
-
-ggplot(heatmap_data, aes(prefer_abc, roast_level)) +
-  geom_tile(aes(fill = row_share), colour = "white", linewidth = 0.9) +
-  geom_tile(data = subset(heatmap_data, diagonal), fill = NA,
-            colour = "#382617", linewidth = 1) +
-  geom_text(aes(label = label), colour = "#21170f", lineheight = 0.95) +
-  scale_x_discrete(labels = paste(choices, roasts, sep = "\n")) +
-  scale_y_discrete(limits = rev(roasts)) +
-  scale_fill_gradient(low = "#fff8ed", high = "#ce9865", limits = c(0, 1),
-                      labels = scales::label_percent()) +
-  labs(x = "Favorite among A–C", y = "Stated roast preference", fill = "Row share") +
-  theme_minimal(base_size = 12) +
-  theme(panel.grid = element_blank())
-```
-
-### How often did choices match?
-
-```{r match-rates}
-groups <- c(list(Overall = analysis_data$match),
-            split(analysis_data$match, analysis_data$roast_level))
-match_rates <- data.frame(
-  Group = names(groups),
-  Matched = vapply(groups, sum, numeric(1)),
-  Total = lengths(groups),
-  row.names = NULL
-)
-match_rates$Rate <- match_rates$Matched / match_rates$Total
-knitr::kable(transform(match_rates, Rate = sprintf("%.1f%%", 100 * Rate)))
-```
-
-Overall, **`r sprintf("%.1f%%", 100 * match_rates$Rate[1])`** matched their stated roast preference. The Light group matched most frequently (`r sprintf("%.1f%%", 100 * match_rates$Rate[2])`), followed by Dark (`r sprintf("%.1f%%", 100 * match_rates$Rate[4])`) and Medium (`r sprintf("%.1f%%", 100 * match_rates$Rate[3])`). Among respondents who stated Dark, Coffee B was the most common choice. The Medium group's choices were spread across all three coffees. Coffee A was the most popular choice overall, which matters when interpreting raw agreement percentages.
-
-### Pearson chi-square test of independence
-
-Under independence, the distribution of A–C choices would be the same across stated roast groups. We check expected cell counts before using the asymptotic Pearson test.
-
-```{r chi-square}
-expected_counts <- outer(rowSums(choice_counts), colSums(choice_counts)) / sum(choice_counts)
-dimnames(expected_counts) <- dimnames(choice_counts)
-knitr::kable(expected_counts, digits = 1, caption = "Expected counts under independence")
-
-stopifnot(all(expected_counts >= 5))
-choice_test <- chisq.test(choice_counts, correct = FALSE)
-choice_test
-```
-
-The smallest expected count is `r sprintf("%.1f", min(expected_counts))`. The test gives **χ²(`r unname(choice_test$parameter)`) = `r sprintf("%.2f", unname(choice_test$statistic))`, p = `r format.pval(choice_test$p.value, digits = 3, eps = 0)`**. This provides evidence of an association between stated roast preference and blind choice in the analytic sample. The heatmap shows that the pattern varies across roast groups, and the match rates show that fewer than half of respondents picked the coffee corresponding to their stated preference.
-
-The survey participants were self-selected. The analytic sample also excludes respondents with missing required answers and respondents who did not report expertise. Each roast category is represented by one specific sample, so agreement reflects choices among these three coffees and may depend on characteristics beyond roast level. These results describe an association within this sample.
-
-### Does self-rated expertise predict agreement?
-
-The initial model is a binomial logistic regression of A–C match on the original 1–10 expertise score, stated roast, and daily cups. Daily cups are categorical, including the two open-ended categories. The model uses complete records for these variables. Wilson 95% confidence intervals describe observed match rates at each score in the model sample.
-
-```{r expertise-observed}
-cup_levels <- c("Less than 1", "1", "2", "3", "4", "More than 4")
-valid_expertise <- analysis_data$expertise %in% 1:10
-valid_cups <- analysis_data$cups %in% cup_levels
-model_data <- analysis_data[valid_expertise & valid_cups, ]
-model_data$cups <- factor(model_data$cups, levels = cup_levels)
-
-knitr::kable(data.frame(
-  Step = c("Eligible A–C sample", "Excluded: missing or invalid expertise",
-           "Excluded: missing or invalid cups after expertise filter", "Model sample"),
-  N = c(nrow(analysis_data), sum(!valid_expertise),
-        sum(valid_expertise & !valid_cups), nrow(model_data))
-))
-
-observed <- aggregate(
-  cbind(matched = match, n = 1L) ~ expertise, data = model_data, FUN = sum
-)
-observed$rate <- observed$matched / observed$n
-denominator <- 1 + z^2 / observed$n
-center <- (observed$rate + z^2 / (2 * observed$n)) / denominator
-half_width <- z * sqrt(observed$rate * (1 - observed$rate) / observed$n +
-                        z^2 / (4 * observed$n^2)) / denominator
-observed$lower <- center - half_width
-observed$upper <- center + half_width
-knitr::kable(transform(observed, rate = pct(rate), lower = pct(lower), upper = pct(upper)))
-```
-
-#### Adjusted model and checks
-
-The reference categories are Light and Less than 1 cup per day. The expertise odds ratio compares scores one point apart at the same roast preference and daily consumption category. We check the linear log-odds specification using a likelihood ratio test against a model with expertise as a categorical score. We also check the expertise-by-roast interaction suggested by the EDA.
-
-```{r expertise-model}
-expertise_model <- glm(match ~ expertise + roast_level + cups,
-                       data = model_data, family = binomial())
-stopifnot(expertise_model$converged)
-coefficient_table <- coef(summary(expertise_model))
-log_or <- coefficient_table[, "Estimate"]
-se <- coefficient_table[, "Std. Error"]
-odds_ratios <- data.frame(
-  Term = names(log_or), OR = exp(log_or),
-  Lower = exp(log_or - z * se), Upper = exp(log_or + z * se),
-  row.names = NULL
-)
-knitr::kable(odds_ratios[odds_ratios$Term != "(Intercept)", ], digits = 3, row.names = FALSE,
-             caption = "Adjusted odds ratios and 95% Wald confidence intervals")
-
-score_factor_model <- update(expertise_model, . ~ . - expertise + factor(expertise))
-interaction_model <- update(expertise_model, . ~ . + expertise:roast_level)
-stopifnot(score_factor_model$converged, interaction_model$converged)
-
-linearity_check <- anova(expertise_model, score_factor_model, test = "LRT")
-interaction_check <- anova(expertise_model, interaction_model, test = "LRT")
-linearity_check
-interaction_check
-```
-
-In the initial model (`r nrow(model_data)` respondents), each one-point increase in expertise was associated with an odds ratio of **`r sprintf("%.3f", odds_ratios$OR[2])`** (95% CI `r sprintf("%.3f to %.3f", odds_ratios$Lower[2], odds_ratios$Upper[2])`). The factor-score model improved fit (likelihood ratio p = `r format.pval(linearity_check[2, "Pr(>Chi)"], digits = 3)`), so the straight-line log-odds trend is an approximation. The interaction test also indicated that the expertise slope varied by stated roast (p = `r format.pval(interaction_check[2, "Pr(>Chi)"], digits = 3, eps = 0)`). The common odds ratio should therefore be read as a summary of the initial model.
-
-```{r expertise-by-roast}
-reference <- data.frame(
-  expertise = 1,
-  roast_level = factor(roasts, levels = roasts),
-  cups = factor(cup_levels[1], levels = cup_levels)
-)
-interaction_terms <- delete.response(terms(interaction_model))
-slope_contrasts <- model.matrix(interaction_terms, transform(reference, expertise = 2)) -
-  model.matrix(interaction_terms, reference)
-roast_slopes <- drop(slope_contrasts %*% coef(interaction_model))
-roast_se <- sqrt(diag(slope_contrasts %*% vcov(interaction_model) %*% t(slope_contrasts)))
-knitr::kable(data.frame(
-  Roast = roasts,
-  OR = exp(roast_slopes),
-  Lower = exp(roast_slopes - z * roast_se),
-  Upper = exp(roast_slopes + z * roast_se)
-), digits = 3, caption = "Expertise odds ratios by stated roast from the interaction model")
-```
-
-The interaction model estimates higher odds of matching at higher expertise in the Light group and lower odds in the Medium and Dark groups. These are associations with self-rated expertise. Scores 9 and 10 have relatively few observations and visibly wider observed intervals.
-
-#### Adjusted match probabilities
-
-For each expertise score, assign that score to everyone in the regression sample, predict using each person's observed roast and cups, and average the resulting probabilities. The confidence interval uses the delta method with the model's coefficient covariance matrix. The figure also shows observed match rates for comparison.
-
-```{r expertise-probabilities}
-average_probability <- function(score, model, reference_data) {
-  new_data <- transform(reference_data, expertise = score)
-  x <- model.matrix(delete.response(terms(model)), new_data,
-                    contrasts.arg = model$contrasts, xlev = model$xlevels)
-  probability <- plogis(drop(x %*% coef(model)))
-  gradient <- colMeans(x * (probability * (1 - probability)))
-  estimate <- mean(probability)
-  se_probability <- sqrt(drop(t(gradient) %*% vcov(model) %*% gradient))
-  se_logit <- se_probability / (estimate * (1 - estimate))
-  interval <- plogis(qlogis(estimate) + c(-1, 1) * z * se_logit)
-  data.frame(expertise = score, rate = estimate, lower = interval[1], upper = interval[2])
-}
-
-predicted <- do.call(rbind, lapply(1:10, average_probability,
-                                  model = expertise_model, reference_data = model_data))
-knitr::kable(transform(predicted, rate = pct(rate), lower = pct(lower), upper = pct(upper)),
-             caption = "Average adjusted match probabilities under the initial model")
-ggplot(predicted, aes(expertise, rate)) +
-  geom_ribbon(aes(ymin = lower, ymax = upper), fill = "#d7b18b", alpha = 0.55) +
-  geom_line(colour = "#784421", linewidth = 1) +
-  geom_errorbar(data = observed, aes(ymin = lower, ymax = upper), width = 0.12) +
-  geom_point(data = observed, size = 2) +
-  scale_x_continuous(breaks = 1:10) +
-  scale_y_continuous(labels = scales::label_percent()) +
-  labs(x = "Self-rated expertise", y = "Match probability",
-       caption = "Points: observed rates with Wilson intervals. Line: initial model averages (95% band).") +
-  theme_minimal(base_size = 12)
-```
-
 ### Coffee D: comparing three- and four-coffee choices
 
 Coffee A and Coffee D are both light roasts, with washed and natural processing respectively. The rating display keeps A and D distinct and uses available personal-preference ratings for each cup within the A–C analytic sample.
@@ -911,6 +667,143 @@ ggplot(paired_plot, aes(Group, Rate, colour = Question, group = Question)) +
 
 The paired sample includes **`r nrow(paired)` respondents** (`r sum(!valid_overall)` excluded for missing or invalid four-coffee choice). The overall match rate was **`r pct(paired_rates$Three_rate[1])`** with three coffees and **`r pct(paired_rates$Four_rate[1])`** with four. In the paired comparison, `r paired_rates$Gained[1]` respondents changed from mismatch to match and `r paired_rates$Lost[1]` changed from match to mismatch. Agreement rose most for the Light group and fell in both the Medium and Dark groups. The choice sets offer different opportunities for a match: the four-coffee question gives Light two eligible samples, while Medium and Dark still have one each. The paired differences describe agreement under these two survey questions.
 
+## Statistical analysis
+
+### Unadjusted expertise models
+
+We first fit logistic curves using expertise as the only predictor, both
+overall and separately by stated roast. The points in the overall plot
+show observed rates in the full analytic sample.
+
+```{r rq2-plot, fig.width = 7, fig.height = 5}
+# Observed consistency rate at each expertise score
+rate_by_expertise <- coffee_survey %>%
+  group_by(expertise) %>%
+  summarise(rate = mean(is_consistent), n = n())
+
+p_rq2 <- ggplot(coffee_survey, aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  geom_point(data = rate_by_expertise, aes(y = rate, size = n)) +
+  scale_x_continuous(breaks = 1:10) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Preference consistency by self-reported expertise",
+    subtitle = paste(
+      "Points: observed rate at each score (size = n)",
+      "Line: logistic fit with 95% confidence band",
+      sep = "\n"
+    ),
+    x = "Expertise (1-10)", y = "Consistency rate", size = "n"
+  ) +
+  theme_minimal()
+
+p_rq2
+```
+
+```{r rq2-by-roast, fig.width = 9, fig.height = 4}
+p_rq2_by_roast <- ggplot(coffee_survey,
+                         aes(x = expertise, y = is_consistent)) +
+  geom_smooth(
+    method = "glm", method.args = list(family = "binomial"),
+    formula = y ~ x
+  ) +
+  facet_wrap(~ roast_level) +
+  scale_x_continuous(breaks = seq(1, 10, 3)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Consistency by expertise, within each stated roast group",
+    x = "Expertise (1-10)", y = "Consistency rate"
+  ) +
+  theme_minimal()
+
+p_rq2_by_roast
+```
+
+The overall curve slopes upward. The separate curves suggest that the
+relationship differs by stated roast, motivating the interaction model
+below.
+
+### Adjusted expertise model and checks
+
+The binomial logistic model relates A–C agreement to self-rated expertise (1–10), stated roast, and daily consumption. Daily cups are categorical, including the two open-ended categories. The reference categories are Light and Less than 1 cup per day. The expertise odds ratio compares scores one point apart at the same roast preference and daily consumption category. We check the linear log-odds specification using a likelihood ratio test against a model with expertise as a categorical score. We also check the expertise-by-roast interaction suggested by the EDA.
+
+```{r expertise-model}
+knitr::kable(model_sample_flow, caption = "Regression sample selection")
+
+expertise_model <- glm(match ~ expertise + roast_level + cups,
+                       data = model_data, family = binomial())
+stopifnot(expertise_model$converged)
+coefficient_table <- coef(summary(expertise_model))
+log_or <- coefficient_table[, "Estimate"]
+se <- coefficient_table[, "Std. Error"]
+odds_ratios <- data.frame(
+  Term = names(log_or), OR = exp(log_or),
+  Lower = exp(log_or - z * se), Upper = exp(log_or + z * se),
+  row.names = NULL
+)
+knitr::kable(odds_ratios[odds_ratios$Term != "(Intercept)", ], digits = 3, row.names = FALSE,
+             caption = "Adjusted odds ratios and 95% Wald confidence intervals")
+
+score_factor_model <- update(expertise_model, . ~ . - expertise + factor(expertise))
+interaction_model <- update(expertise_model, . ~ . + expertise:roast_level)
+stopifnot(score_factor_model$converged, interaction_model$converged)
+
+linearity_check <- anova(expertise_model, score_factor_model, test = "LRT")
+interaction_check <- anova(expertise_model, interaction_model, test = "LRT")
+linearity_check
+interaction_check
+```
+
+In the initial model (`r nrow(model_data)` respondents), each one-point increase in expertise was associated with an odds ratio of **`r sprintf("%.3f", odds_ratios$OR[2])`** (95% CI `r sprintf("%.3f to %.3f", odds_ratios$Lower[2], odds_ratios$Upper[2])`). The factor-score model improved fit (likelihood ratio p = `r format.pval(linearity_check[2, "Pr(>Chi)"], digits = 3)`), so the straight-line log-odds trend is an approximation. The interaction test also indicated that the expertise slope varied by stated roast (p = `r format.pval(interaction_check[2, "Pr(>Chi)"], digits = 3, eps = 0)`). The common odds ratio should therefore be read as a summary of the initial model.
+
+```{r expertise-by-roast}
+reference <- data.frame(
+  expertise = 1,
+  roast_level = factor(roasts, levels = roasts),
+  cups = factor(cup_levels[1], levels = cup_levels)
+)
+interaction_terms <- delete.response(terms(interaction_model))
+slope_contrasts <- model.matrix(interaction_terms, transform(reference, expertise = 2)) -
+  model.matrix(interaction_terms, reference)
+roast_slopes <- drop(slope_contrasts %*% coef(interaction_model))
+roast_se <- sqrt(diag(slope_contrasts %*% vcov(interaction_model) %*% t(slope_contrasts)))
+knitr::kable(data.frame(
+  Roast = roasts,
+  OR = exp(roast_slopes),
+  Lower = exp(roast_slopes - z * roast_se),
+  Upper = exp(roast_slopes + z * roast_se)
+), digits = 3, caption = "Expertise odds ratios by stated roast from the interaction model")
+```
+
+The interaction model estimates higher odds of matching at higher expertise in the Light group and lower odds in the Medium and Dark groups. The Dark group’s 95% confidence interval includes an odds ratio of 1. These are associations with self-rated expertise. Scores 9 and 10 have relatively few observations and visibly wider observed intervals.
+
+#### Adjusted match probabilities
+
+For each expertise score, assign that score to everyone in the regression sample, predict using each person's observed roast and cups, and average the resulting probabilities. The confidence interval uses the delta method with the model's coefficient covariance matrix.
+
+```{r expertise-probabilities}
+average_probability <- function(score, model, reference_data) {
+  new_data <- transform(reference_data, expertise = score)
+  x <- model.matrix(delete.response(terms(model)), new_data,
+                    contrasts.arg = model$contrasts, xlev = model$xlevels)
+  probability <- plogis(drop(x %*% coef(model)))
+  gradient <- colMeans(x * (probability * (1 - probability)))
+  estimate <- mean(probability)
+  se_probability <- sqrt(drop(t(gradient) %*% vcov(model) %*% gradient))
+  se_logit <- se_probability / (estimate * (1 - estimate))
+  interval <- plogis(qlogis(estimate) + c(-1, 1) * z * se_logit)
+  data.frame(expertise = score, rate = estimate, lower = interval[1], upper = interval[2])
+}
+
+predicted <- do.call(rbind, lapply(1:10, average_probability,
+                                  model = expertise_model, reference_data = model_data))
+knitr::kable(transform(predicted, rate = pct(rate), lower = pct(lower), upper = pct(upper)),
+             caption = "Average adjusted match probabilities under the initial model")
+```
+
 ## Discussion
 
 ### Main findings
@@ -919,7 +812,7 @@ Stated roast preference and blind choice were associated. Overall,
 `r pct(match_rates$Rate[1])` of respondents chose the coffee that matched
 their stated preference. The strength and direction of the association between
 expertise and matching varied across the roast groups. In the paired
-comparison, adding Coffee D increased overall agreement by
+comparison, agreement was higher for the four-coffee question by
 `r sprintf("%.1f", 100 * paired_rates$Difference[1])` percentage points, with
 the increase concentrated in the Light group.
 
@@ -970,6 +863,6 @@ sessionInfo()
 - [P8105 final project requirements](https://p8105.com/final_project.html).
 
 <div class="page-navigation">
-<a href="expertise.html">← Does Expertise Matter?</a>
+<a href="expertise.html">What’s Linked to Preference Consistency?</a>
 <a href="index.html">Home →</a>
 </div>

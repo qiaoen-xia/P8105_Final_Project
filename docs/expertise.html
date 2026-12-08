@@ -1392,6 +1392,14 @@ background-color: #fff8ed;
 background-color: #69513d;
 border-color: #69513d;
 }
+.tocify .tocify-item > a {
+display: block;
+color: inherit;
+}
+.tocify .tocify-item > a:focus-visible {
+outline: 2px solid currentColor;
+outline-offset: -2px;
+}
 .hero {
 padding: 25px 0;
 margin-bottom: 30px;
@@ -2262,6 +2270,90 @@ the full sensory analysis</a>.</p>
 </div>
 </div>
 
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  requestAnimationFrame(() => {
+    const toc = document.getElementById("TOC");
+    const widget = toc && window.jQuery && window.jQuery(toc).data("toc-tocify");
+    if (!widget) return;
+
+    const anchors = new Map(Array.from(
+      document.querySelectorAll(".toc-content div[data-unique]"),
+      anchor => [anchor.dataset.unique, anchor.nextElementSibling]
+    ));
+    const entries = Array.from(toc.querySelectorAll("li[data-unique]"), item => {
+      const heading = anchors.get(item.dataset.unique);
+      return { item, heading, section: heading && heading.closest(".section[id]") };
+    }).filter(entry => entry.section);
+    if (!entries.length) return;
+
+    // Keep Tocify's layout while tracking the actual visible headings.
+    widget.option({ highlightOnScroll: false, showAndHideOnScroll: false, extendPage: false });
+    window.jQuery(toc).off("click.tocify", "li");
+    toc.setAttribute("role", "navigation");
+    toc.setAttribute("aria-label", "On this page");
+
+    const navbar = document.querySelector(".navbar-fixed-top");
+    const headingTop = heading => heading.getBoundingClientRect().top +
+      (parseFloat(getComputedStyle(heading).paddingTop) || 0);
+    const navBottom = () => navbar ? navbar.getBoundingClientRect().bottom : 0;
+    const readingLine = () => navBottom() + 24;
+    const activate = current => {
+      entries.forEach(entry => {
+        const active = entry === current;
+        entry.item.classList.toggle("active", active);
+        if (active) entry.link.setAttribute("aria-current", "location");
+        else entry.link.removeAttribute("aria-current");
+      });
+    };
+
+    entries.forEach(entry => {
+      const link = document.createElement("a");
+      link.href = "#" + encodeURIComponent(entry.section.id);
+      link.textContent = entry.item.textContent.trim();
+      entry.item.replaceChildren(link);
+      entry.link = link;
+      link.addEventListener("click", event => {
+        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+        window.scrollTo(0, window.scrollY + headingTop(entry.heading) - readingLine() + 2);
+        activate(entry);
+      });
+    });
+
+    let pending = false;
+    const update = () => {
+      pending = false;
+      const line = readingLine();
+      let current = entries[0];
+      for (const entry of entries) {
+        if (headingTop(entry.heading) > line) break;
+        current = entry;
+      }
+      const root = document.scrollingElement;
+      if (root.scrollHeight - root.clientHeight > 2 &&
+          root.scrollHeight - root.clientHeight - root.scrollTop <= 2) {
+        current = entries[entries.length - 1];
+      }
+      activate(current);
+    };
+    const scheduleUpdate = () => {
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(update);
+      }
+    };
+    for (const event of ["scroll", "resize", "hashchange", "load", "pageshow"]) {
+      window.addEventListener(event, scheduleUpdate, { passive: true });
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(scheduleUpdate).observe(document.querySelector(".toc-content"));
+    }
+    update();
+  });
+});
+</script>
 
 
 </div>

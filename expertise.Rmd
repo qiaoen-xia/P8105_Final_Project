@@ -75,15 +75,11 @@ ggplot(sensory_means, aes(Rating, Roast, colour = Match, shape = Match)) +
   theme_minimal(base_size = 12) +
   theme(legend.position = "bottom")
 
-light_bitter <- subset(sensory_means, Roast == "Light" & Attribute == "Bitterness")
 ```
 
-Among people who said they preferred light roast, those who did not pick
-Coffee A rated it more bitter on average than those who picked it
-(`r sprintf("%.2f", light_bitter$Rating[light_bitter$Match == "Mismatch"])`
-vs. `r sprintf("%.2f", light_bitter$Rating[light_bitter$Match == "Match"])`).
-The ratings and choices came from the same tasting, so the comparison
-cannot establish whether perceived bitterness influenced the choice.
+Within each roast group, people who chose their usual roast and those who
+didn’t rated the same coffee slightly differently, and the pattern in
+bitterness and acidity varied by roast.
 [See the full sensory analysis](full_report.html#sensory-ratings-of-the-stated-preference-coffee).
 
 <div class="page-navigation">

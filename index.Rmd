@@ -179,6 +179,19 @@ versus **49.1%** with three. The four-coffee choice included two light roasts.
 
 ## Watch our project overview
 
+```{=html}
+<div class="video-container">
+  <iframe
+    src="https://www.youtube-nocookie.com/embed/gS-2r6KByTw"
+    title="Do We Know What Coffee We Like? — Project screencast"
+    loading="lazy"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allow="encrypted-media; picture-in-picture; fullscreen"
+    allowfullscreen>
+  </iframe>
+</div>
+```
+
 ## Our team
 
 ```{=html}
